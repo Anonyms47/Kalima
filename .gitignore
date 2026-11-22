@@ -46,3 +46,6 @@ next-env.d.ts
 # captures de vérification
 /screenshots/
 .uploads/
+
+# sauvegardes (données personnelles : jamais dans Git)
+backups/

@@ -15,6 +15,7 @@ const stamp = Date.now();
 const customer = `client.test.${stamp}@kalima.test`;
 const intruder = `autre.test.${stamp}@kalima.test`;
 const staffEmail = process.env.STAFF_EMAIL ?? "gerante.test@kalima.test";
+const managerEmail = `gerant.test.${stamp}@kalima.test`;
 
 await mkdir(SHOTS, { recursive: true });
 const results: string[] = [];
@@ -52,6 +53,14 @@ async function shot(page: Page, name: string) {
   await page.screenshot({ path: `${SHOTS}/${name}.png`, fullPage: true });
 }
 
+const consoleErrors: string[] = [];
+function watch(page: Page, label: string) {
+  page.on("pageerror", (error) => consoleErrors.push(`${label} · erreur de page : ${error.message.slice(0, 200)}`));
+  page.on("console", (message) => {
+    if (message.type() === "error") consoleErrors.push(`${label} · console : ${message.text().slice(0, 200)}`);
+  });
+}
+
 const browser = await chromium.launch({ executablePath: CHROME });
 const mobile = { viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, locale: "fr-FR", hasTouch: true, isMobile: true };
 
@@ -69,6 +78,7 @@ try {
   // 2. Parcours client sur téléphone -------------------------------------------
   const clientContext = await browser.newContext(mobile);
   const page = await clientContext.newPage();
+  watch(page, "client");
   let reference = "";
   {
     await page.goto(`${BASE}/gourmandises/gaufres`);
@@ -108,13 +118,28 @@ try {
     await page.getByLabel("Votre petit mot").fill("Joyeux anniversaire Fatou !");
     await page.getByText("7 000 FCFA").first().waitFor();
     await shot(page, "03-commande");
-    await page.getByRole("button", { name: "Valider ma commande" }).click();
+    // Sans lien de paiement : message clair, bouton honnête, et case d'acceptation obligatoire.
+    await page.getByText("Le paiement en ligne est momentanément indisponible").first().waitFor();
+    await page.getByText("ne sera ni payée ni confirmée").waitFor();
+    const submitButton = page.getByRole("button", { name: "Envoyer ma demande de commande" });
+    const consent = page.getByLabel(/J'ai lu et j'accepte/);
+    assert.equal(await consent.isChecked(), false, "la case d'acceptation ne doit pas être précochée");
+    await submitButton.click();
+    await page.waitForTimeout(600);
+    assert.ok(page.url().endsWith("/commande"), "la commande ne doit pas partir sans acceptation");
+    assert.equal(await consent.evaluate((el) => (el as HTMLInputElement).validity.valueMissing), true);
+    ok("Commande : paiement indisponible annoncé, case d'acceptation non précochée et obligatoire");
+    await consent.check();
+    await submitButton.click();
     await page.waitForURL(/\/compte\/commandes\/KA-\d{2}-\d{4}/);
     reference = page.url().match(/(KA-\d{2}-\d{4})/)![1];
-    await page.getByText("Réglez votre commande").waitFor();
-    await page.getByText("Le paiement en ligne n'est pas encore activé").waitFor();
+    await page.getByText("Paiement en attente").first().waitFor();
+    await page.getByText("n'est ni payée, ni confirmée").first().waitFor();
+    assert.equal(await page.getByRole("button", { name: "J'ai effectué le paiement" }).count(), 0, "aucun bouton de paiement sans lien");
+    await page.getByText(/conditions acceptées/i).first().waitFor();
+    await page.getByText(/version 20\d\d-\d\d-\d\d/).waitFor();
     await shot(page, "04-suivi-paiement-en-attente");
-    ok(`Commande ${reference} enregistrée, en attente de paiement (aucun encaissement simulé)`);
+    ok(`Commande ${reference} enregistrée sans lien de paiement : ni payée ni confirmée, conditions acceptées et versionnées`);
 
     await page.goto(`${BASE}/panier`);
     await page.getByText("Votre panier est vide").waitFor();
@@ -137,10 +162,43 @@ try {
   // 4. Administration ------------------------------------------------------------
   const staffContext = await browser.newContext(mobile);
   const admin = await staffContext.newPage();
+  watch(admin, "équipe");
   {
     await login(admin, staffEmail, "/admin");
     await admin.getByRole("heading", { name: /Bonjour/ }).waitFor();
     await shot(admin, "05-admin-accueil");
+    // La propriétaire enregistre le lien de paiement : le parcours normal apparaît sans changement de code.
+    await admin.goto(`${BASE}/admin/parametres`);
+    await admin.getByLabel("Lien de paiement").fill("https://paiement.exemple.test/kalima");
+    await admin.getByRole("button", { name: "Enregistrer les paramètres" }).click();
+    await admin.getByText("Paramètres enregistrés.").waitFor();
+    await page.goto(`${BASE}/compte/commandes/${reference}`);
+    await page.getByRole("link", { name: /Payer 7 000 FCFA/ }).waitFor();
+    await page.getByRole("button", { name: "J'ai effectué le paiement" }).click();
+    await page.getByText("Vous nous avez signalé votre paiement").waitFor();
+    assert.equal(await page.getByText("Confirmée", { exact: true }).count(), 0, "un paiement signalé n'est jamais affiché comme confirmé");
+    ok("Lien enregistré : le client peut payer et signaler son paiement ; la commande reste à vérifier");
+
+    // Un gérant (non propriétaire) voit le lien de paiement mais ne peut pas le modifier.
+    await admin.goto(`${BASE}/admin/equipe`);
+    await admin.getByLabel("Prénom").fill("Gérant");
+    await admin.getByLabel("E-mail").fill(managerEmail);
+    await admin.getByRole("button", { name: "Donner l'accès" }).click();
+    await admin.getByText(/Accès créé/).waitFor();
+    const managerContext = await browser.newContext(mobile);
+    const manager = await managerContext.newPage();
+    await login(manager, managerEmail, "/admin/parametres");
+    await manager.getByLabel("Lien de paiement").waitFor();
+    assert.equal(await manager.getByLabel("Lien de paiement").isDisabled(), true);
+    assert.equal(await manager.getByLabel("Nom civil du responsable").isDisabled(), true);
+    assert.equal(await manager.getByLabel("Lien de paiement").inputValue(), "https://paiement.exemple.test/kalima");
+    await manager.getByRole("button", { name: "Enregistrer les paramètres" }).click();
+    await manager.getByText("Paramètres enregistrés.").waitFor();
+    await manager.reload();
+    assert.equal(await manager.getByLabel("Lien de paiement").inputValue(), "https://paiement.exemple.test/kalima", "le gérant n'a pas pu effacer le lien");
+    await managerContext.close();
+    ok("Gérant : lien de paiement et identité du responsable en lecture seule, valeurs conservées à l'enregistrement");
+
     await admin.goto(`${BASE}/admin/commandes?q=${reference}`);
     await admin.getByRole("link", { name: new RegExp(reference) }).click();
     await admin.getByRole("heading", { name: reference }).waitFor();
@@ -288,6 +346,162 @@ try {
     await admin.getByText("Produit archivé").waitFor();
     assert.equal((await fetch(`${BASE}/gourmandises/${slug}`)).status, 404);
     ok("Duplication en brouillon, photo optimisée, publication puis archivage (page retirée)");
+  }
+
+  // 10. Pages légales, liens externes et identité du responsable --------------------
+  {
+    const text = async (route: string) => {
+      const html = await (await fetch(`${BASE}${route}`)).text();
+      return html.replace(/<script[\s\S]*?<\/script>|<style[\s\S]*?<\/style>/g, " ").replace(/<[^>]+>/g, " ").replace(/&#x27;|&apos;/g, "'").replace(/&amp;/g, "&").replace(/\s+/g, " ");
+    };
+    const terms = await text("/infos/conditions-de-vente");
+    for (const part of ["Dalifort", "Yango", "45 %", "20 000", "500 FCFA par boîte", "paiement intégral", "payée ou confirmée", "Dernière mise à jour"]) {
+      assert.ok(terms.toLowerCase().includes(part.toLowerCase()), `conditions de vente : « ${part} » manquant`);
+    }
+    assert.ok(!terms.includes("en cours de rédaction"), "le texte provisoire a disparu");
+
+    const food = await text("/infos/informations-alimentaires");
+    for (const part of ["gluten", "œufs", "lait", "soja", "arachides", "fruits à coque", "environnement partagé", "allergie sévère", "avant de commander"]) {
+      assert.ok(food.toLowerCase().includes(part.toLowerCase()), `informations alimentaires : « ${part} » manquant`);
+    }
+    assert.ok(!food.includes("en cours de validation"));
+    const foodHtml = await (await fetch(`${BASE}/infos/informations-alimentaires`)).text();
+    assert.ok(/href="https:\/\/wa\.me\/\d+\?text=[^"]*Gaufres/.test(foodHtml), "bouton WhatsApp prérempli avec le produit");
+
+    const privacy = await text("/infos/confidentialite");
+    for (const part of ["2008-12", "Vercel", "Supabase", "Brevo", "Yango", "contact@kalimasn.com", "Dalifort", "30 jours", "Commission de Protection des Données Personnelles", "dix ans", "trois ans", "aucun cookie publicitaire"]) {
+      assert.ok(privacy.toLowerCase().includes(part.toLowerCase()), `confidentialité : « ${part} » manquant`);
+    }
+
+    const notice = await text("/infos/mentions-legales");
+    for (const part of ["Drifty", "Vercel", "Supabase", "Brevo", "kalimasn.com", "Dalifort", "Propriété intellectuelle", "services tiers", "boutique ouverte au public"]) {
+      assert.ok(notice.toLowerCase().includes(part.toLowerCase()), `mentions légales : « ${part} » manquant`);
+    }
+    for (const invented of ["RCCM", "NINEA"]) assert.ok(!notice.includes(invented), `${invented} ne doit pas être affiché`);
+    assert.ok(notice.includes("Responsable de publication KALIMA"), "sans identité saisie, seul « KALIMA » est affiché");
+
+    // La propriétaire renseigne l'identité du responsable : elle apparaît, puis disparaît quand le champ est vidé.
+    await admin.goto(`${BASE}/admin/parametres`);
+    await admin.getByLabel("Nom civil du responsable").fill("Responsable Test");
+    await admin.getByRole("button", { name: "Enregistrer les paramètres" }).click();
+    await admin.getByText("Paramètres enregistrés.").waitFor();
+    assert.ok((await text("/infos/mentions-legales")).includes("Responsable Test (KALIMA)"));
+    assert.ok((await text("/infos/confidentialite")).includes("Responsable : Responsable Test"));
+    await admin.getByLabel("Nom civil du responsable").fill("");
+    await admin.getByRole("button", { name: "Enregistrer les paramètres" }).click();
+    await admin.getByText("Paramètres enregistrés.").waitFor();
+    assert.ok(!(await text("/infos/mentions-legales")).includes("Responsable Test"));
+    await page.goto(`${BASE}/`);
+    await page.getByRole("contentinfo").getByRole("link", { name: "Mentions légales" }).waitFor();
+    ok("Pages légales complètes (conditions, allergènes, confidentialité, mentions) ; identité du responsable réservée à la propriétaire, rien d'inventé");
+  }
+
+  // 11. Liens externes : WhatsApp, Instagram, Snapchat, Google Maps -----------------
+  {
+    await admin.goto(`${BASE}/admin/parametres`);
+    await admin.getByLabel("Lien WhatsApp professionnel").fill("javascript:alert(1)");
+    await admin.getByRole("button", { name: "Enregistrer les paramètres" }).click();
+    await admin.getByText("Le lien WhatsApp doit commencer par https://").waitFor();
+    await admin.getByLabel("Lien WhatsApp professionnel").fill("");
+    await admin.getByLabel("Numéro WhatsApp (avec indicatif)").fill("221709262207");
+    await admin.getByLabel("Instagram", { exact: true }).fill("@kalimaaa_0");
+    await admin.getByLabel("Snapchat", { exact: true }).fill("kalimaaa_00");
+    await admin.getByLabel("Lien Google Maps du lieu de retrait").fill("https://maps.app.goo.gl/CbVN74ajfhPzbBQf6");
+    await admin.getByRole("button", { name: "Enregistrer les paramètres" }).click();
+    await admin.getByText("Paramètres enregistrés.").waitFor();
+    const html = await (await fetch(`${BASE}/contact`)).text();
+    for (const pattern of [/href="https:\/\/wa\.me\/221709262207/, /href="https:\/\/instagram\.com\/kalimaaa_0"/, /href="https:\/\/www\.snapchat\.com\/add\/kalimaaa_00"/, /href="https:\/\/maps\.app\.goo\.gl\/CbVN74ajfhPzbBQf6"/]) {
+      assert.ok(pattern.test(html), `lien attendu absent de /contact : ${pattern}`);
+    }
+    assert.ok(!html.includes("javascript:"), "aucun lien javascript:");
+    ok("Liens WhatsApp, Instagram, Snapchat et Google Maps corrects ; un lien javascript: est refusé");
+  }
+
+  // 12. Allergènes par produit : administration, fiche, panier, page d'information -----
+  {
+    await admin.goto(`${BASE}/admin/produits`);
+    await admin.getByRole("link", { name: "Gaufres" }).first().click();
+    await admin.getByLabel(/Allergènes de ce produit/).fill("gluten, œufs, lait");
+    await admin.getByRole("button", { name: "Enregistrer les informations" }).click();
+    await admin.getByText("Produit enregistré.").waitFor();
+    await page.goto(`${BASE}/gourmandises/gaufres`);
+    await page.getByText("Pour ce produit : gluten, œufs, lait.").waitFor();
+    await page.getByRole("button", { name: "Ajouter au panier" }).click();
+    await page.getByRole("status").getByText("Ajouté au panier").waitFor();
+    await page.goto(`${BASE}/panier`);
+    await page.getByText("Allergènes : gluten, œufs, lait").first().waitFor();
+    await page.goto(`${BASE}/infos/informations-alimentaires`);
+    await page.getByText("Allergènes renseignés : gluten, œufs, lait.").waitFor();
+    await admin.getByLabel(/Allergènes de ce produit/).fill("");
+    await admin.getByRole("button", { name: "Enregistrer les informations" }).click();
+    await admin.getByText("Produit enregistré.").waitFor();
+    ok("Allergènes d'un produit : saisis en administration, affichés sur la fiche, dans le panier et sur la page d'information");
+  }
+
+  // 12 bis. Rupture manuelle : bloque la commande sans toucher au stock suivi --------------
+  {
+    await admin.goto(`${BASE}/admin/produits`);
+    await admin.getByRole("link", { name: "Gaufres" }).first().click();
+    await admin.getByLabel("En rupture de stock").check();
+    await admin.getByRole("button", { name: "Enregistrer les informations" }).click();
+    await admin.getByText("Produit enregistré.").waitFor();
+    await page.goto(`${BASE}/gourmandises/gaufres`);
+    await page.getByText(/rupture de stock/i).first().waitFor();
+    assert.ok(await page.getByRole("button", { name: "Ajouter au panier" }).isDisabled(), "ajout au panier bloqué en rupture manuelle");
+    await admin.getByLabel("En rupture de stock").uncheck();
+    await admin.getByRole("button", { name: "Enregistrer les informations" }).click();
+    await admin.getByText("Produit enregistré.").waitFor();
+    await page.goto(`${BASE}/gourmandises/gaufres`);
+    assert.ok(await page.getByRole("button", { name: "Ajouter au panier" }).isEnabled(), "le produit redevient commandable");
+    ok("Rupture manuelle : commande bloquée, puis rétablie ; le stock vide reste « non suivi »");
+  }
+
+  // 12 ter. Sécurité : essais de codes limités, scripts injectés bloqués, accès protégés --------
+  {
+    const attacker = await browser.newContext(mobile);
+    const probe = await attacker.newPage();
+    await probe.goto(`${BASE}/connexion`);
+    await probe.getByLabel("Adresse e-mail").fill(`victime.${stamp}@kalima.test`);
+    await probe.getByRole("button", { name: "Recevoir mon code" }).click();
+    const input = probe.getByLabel("Entrez le code reçu");
+    await input.waitFor();
+    let limited = false;
+    for (let i = 1; i <= 14 && !limited; i++) {
+      await input.fill(String(100000 + i));
+      await probe.waitForTimeout(600);
+      limited = (await probe.getByRole("alert").first().innerText().catch(() => "")).includes("Patientez un peu avant de réessayer");
+    }
+    assert.ok(limited, "les essais de codes doivent être limités");
+
+    // Un script injecté dans la page (attribut, lien javascript:) ne s'exécute pas : politique à code unique.
+    await probe.goto(`${BASE}/`, { waitUntil: "networkidle" });
+    const executed = await probe.evaluate(async () => {
+      (window as unknown as { __pwned: boolean }).__pwned = false;
+      const box = document.createElement("div");
+      box.innerHTML = '<img src="x" onerror="window.__pwned=true"><a id="evil" href="javascript:window.__pwned=true">x</a>';
+      document.body.appendChild(box);
+      (document.getElementById("evil") as HTMLAnchorElement).click();
+      await new Promise((r) => setTimeout(r, 600));
+      return (window as unknown as { __pwned: boolean }).__pwned;
+    });
+    assert.equal(executed, false, "un script injecté ne doit pas s'exécuter");
+    await attacker.close();
+
+    const csp = (await fetch(`${BASE}/`)).headers.get("content-security-policy") ?? "";
+    assert.match(csp, /script-src 'self' 'nonce-[^']+' 'strict-dynamic'/);
+    assert.ok(!csp.includes("unsafe-inline") || !/script-src[^;]*unsafe-inline/.test(csp), "pas de 'unsafe-inline' pour les scripts");
+    for (const route of ["/admin", "/compte"]) {
+      const response = await fetch(`${BASE}${route}`, { redirect: "manual" });
+      assert.ok([301, 302, 303, 307, 308].includes(response.status), `${route} sans session doit rediriger`);
+    }
+    assert.equal((await fetch(`${BASE}/api/cron`)).status, 401);
+    ok("Sécurité : essais de codes limités, scripts injectés bloqués, administration, compte et tâche planifiée protégés");
+  }
+
+  // 13. Aucune erreur de console ni de page sur les parcours essentiels ---------------
+  {
+    assert.deepEqual(consoleErrors, [], `erreurs de console : ${consoleErrors.join(" | ")}`);
+    ok("Aucune erreur de console ni de page sur les parcours client et équipe");
   }
 
   await clientContext.close();

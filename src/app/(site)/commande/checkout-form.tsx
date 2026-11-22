@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { useEffect, useState, useTransition } from "react";
 import { CheckoutSteps } from "@/components/checkout-steps";
 import { Receipt, ReceiptLine, ReceiptTotal } from "@/components/receipt";
+import { TermsConsent } from "@/components/terms-consent";
 import { useCart } from "@/components/cart/cart-context";
 import { lineDetail } from "@/components/cart/cart-line-summary";
 import { useQuote } from "@/components/cart/use-quote";
@@ -17,9 +18,12 @@ type Props = {
   defaults: { name: string; phone: string; email: string; referralCode: string };
   pickupArea: string;
   ordersOpen: boolean;
+  /** Faux tant que la gérante n'a pas enregistré de lien de paiement. */
+  paymentAvailable: boolean;
+  whatsappHref: string | null;
 };
 
-export function CheckoutForm({ defaults, pickupArea, ordersOpen }: Props) {
+export function CheckoutForm({ defaults, pickupArea, ordersOpen, paymentAvailable, whatsappHref }: Props) {
   const router = useRouter();
   const { lines, ready, clear } = useCart();
   const { quote, loading } = useQuote(lines, ready);
@@ -52,6 +56,7 @@ export function CheckoutForm({ defaults, pickupArea, ordersOpen }: Props) {
         note: text("note"),
         giftMessage: formData.get("wantsNote") === "custom" ? text("giftMessage") : null,
         referralCode: text("referralCode"),
+        acceptedTerms: formData.get("acceptTerms") === "on",
       });
       if (result.ok) {
         clear();
@@ -78,6 +83,19 @@ export function CheckoutForm({ defaults, pickupArea, ordersOpen }: Props) {
       ) : null}
       {!ordersOpen ? (
         <p className="mt-6 rounded-2xl bg-warning-soft px-5 py-4 font-medium text-warning">Les commandes en ligne sont momentanément fermées.</p>
+      ) : null}
+      {ordersOpen && !paymentAvailable ? (
+        <div role="note" className="mt-6 rounded-2xl border-2 border-dashed border-kraft bg-paper px-5 py-4">
+          <p className="display text-xl text-kraft-deep">Le paiement en ligne est momentanément indisponible</p>
+          <p className="mt-1.5 text-night/80">
+            Vous pouvez envoyer votre demande de commande, mais elle ne sera ni payée ni confirmée tant que KALIMA n&apos;aura pas vérifié un paiement intégral. Écrire à KALIMA sur WhatsApp permet de poser une question : cela ne vaut pas confirmation de paiement.
+          </p>
+          {whatsappHref ? (
+            <a href={whatsappHref} target="_blank" rel="noopener noreferrer" className="btn-whatsapp btn-sm mt-3">
+              Poser une question sur WhatsApp
+            </a>
+          ) : null}
+        </div>
       ) : null}
 
       <form action={submit} className="mt-8 grid gap-8 lg:grid-cols-[1.4fr_1fr]">
@@ -162,6 +180,7 @@ export function CheckoutForm({ defaults, pickupArea, ordersOpen }: Props) {
                     detail={
                       <>
                         {lineDetail(line)}
+                        {q?.allergens ? <span className="block">Allergènes : {q.allergens}</span> : null}
                         {q && !q.ok ? <span className="block text-danger">{q.error}</span> : null}
                       </>
                     }
@@ -175,10 +194,13 @@ export function CheckoutForm({ defaults, pickupArea, ordersOpen }: Props) {
               Livraison non comprise. Les modalités seront convenues sur WhatsApp après votre commande.
             </p>
             <p className="mt-3 border-t border-dashed border-night/25 pt-3 text-sm text-muted">
-              Paiement intégral. Après validation, vous recevez les instructions de paiement ; la commande est confirmée dès que KALIMA a vérifié sa réception.
+              {paymentAvailable
+                ? "Paiement intégral. Après validation, vous recevez les instructions de paiement ; la commande est confirmée dès que KALIMA a vérifié sa réception."
+                : "Aucun paiement n'est demandé pour l'instant. Votre demande sera enregistrée mais ne sera pas confirmée tant qu'un paiement intégral n'aura pas été vérifié."}
             </p>
+            <TermsConsent className="mt-4" />
             <button type="submit" disabled={!canSubmit} className="btn-primary mt-5 w-full text-base">
-              {pending ? "Enregistrement…" : "Valider ma commande"}
+              {pending ? "Enregistrement…" : paymentAvailable ? "Valider ma commande" : "Envoyer ma demande de commande"}
             </button>
             <Link href="/panier" className="hand mt-3 block text-center text-xl text-violet hover:underline">
               ← modifier le panier

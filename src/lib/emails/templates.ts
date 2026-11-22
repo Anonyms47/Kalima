@@ -35,6 +35,7 @@ export type OrderEmailData = {
     units: number | null;
     unit_label: string | null;
     supplements: { name: string; price: number }[];
+    allergens?: string;
     box_price: number;
     boxes: number;
     line_total: number;
@@ -125,10 +126,16 @@ function refLine(reference: string) {
   return p(`Référence : <strong style="letter-spacing:.04em;">${escape(reference)}</strong>`);
 }
 
+/** Lien de suivi dans le corps du message (e-mails finaux, dont le bouton propose de commander à nouveau). */
+function trackingLine(data: OrderEmailData) {
+  return p(`<a href="${escape(data.trackingUrl)}" style="color:${C.violet};font-weight:bold;">Revoir ma commande ${escape(data.reference)}</a>`);
+}
+
 function itemDescription(item: OrderEmailData["items"][number]) {
   const format = item.units ? `${item.format_label} · ${item.units} ${item.unit_label ?? "pièce"}${item.units > 1 ? "s" : ""}` : item.format_label;
   const supplements = item.supplements.length ? ` · ${item.supplements.map((s) => s.name).join(", ")}` : "";
-  return { title: item.product_name, detail: `${format}${supplements}` };
+  const allergens = item.allergens ? ` · Allergènes : ${item.allergens}` : "";
+  return { title: item.product_name, detail: `${format}${supplements}${allergens}` };
 }
 
 function recap(data: OrderEmailData) {
@@ -242,10 +249,10 @@ export function renderOrderEmail(kind: OrderEmailKind, data: OrderEmailData, ctx
           preheader: intro,
           title: "Bonne dégustation !",
           note: "Merci d'avoir choisi KALIMA.",
-          body: p(hello) + p(intro) + refLine(data.reference) + p("On espère que chaque bouchée vous plaira. À très bientôt !"),
+          body: p(hello) + p(intro) + refLine(data.reference) + trackingLine(data) + p("On espère que chaque bouchée vous plaira. À très bientôt !"),
           cta: { label: "Commander à nouveau", url: `${ctx.appUrl}/gourmandises` },
         }),
-        text: [helloText, "", intro, `Référence : ${data.reference}`, "On espère que chaque bouchée vous plaira. À très bientôt !", textFooter(ctx)].join("\n"),
+        text: [helloText, "", intro, `Référence : ${data.reference}`, `Revoir ma commande : ${data.trackingUrl}`, "On espère que chaque bouchée vous plaira. À très bientôt !", textFooter(ctx)].join("\n"),
       };
     }
     case "ready_for_pickup": {
@@ -276,10 +283,10 @@ export function renderOrderEmail(kind: OrderEmailKind, data: OrderEmailData, ctx
           preheader: intro,
           title: "Bonne dégustation !",
           note: "Merci d'être passé·e nous voir.",
-          body: p(hello) + p(intro) + refLine(data.reference) + p("On espère que chaque bouchée vous plaira. À très bientôt !"),
+          body: p(hello) + p(intro) + refLine(data.reference) + trackingLine(data) + p("On espère que chaque bouchée vous plaira. À très bientôt !"),
           cta: { label: "Commander à nouveau", url: `${ctx.appUrl}/gourmandises` },
         }),
-        text: [helloText, "", intro, `Référence : ${data.reference}`, "On espère que chaque bouchée vous plaira. À très bientôt !", textFooter(ctx)].join("\n"),
+        text: [helloText, "", intro, `Référence : ${data.reference}`, `Revoir ma commande : ${data.trackingUrl}`, "On espère que chaque bouchée vous plaira. À très bientôt !", textFooter(ctx)].join("\n"),
       };
     }
   }

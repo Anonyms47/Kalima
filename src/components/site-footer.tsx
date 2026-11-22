@@ -18,6 +18,7 @@ const infoLinks = [
   { href: "/infos/conditions-de-vente", label: "Conditions de vente" },
   { href: "/infos/informations-alimentaires", label: "Infos alimentaires" },
   { href: "/infos/confidentialite", label: "Confidentialité" },
+  { href: "/infos/mentions-legales", label: "Mentions légales" },
 ];
 
 function LinkList({ title, links }: { title: string; links: { href: string; label: string }[] }) {

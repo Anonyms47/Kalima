@@ -3,7 +3,7 @@ import { availability } from "@/lib/availability";
 import { boxPrice, lineTotal } from "@/lib/pricing";
 import { sql } from "@/lib/server/db";
 import { cancelByCustomer, createOrder, declarePayment, expireStaleOrders, OrderError, transitionOrder } from "@/lib/server/orders";
-import { baseCheckout, makeStaff, makeUser, product, setStock } from "./helpers";
+import { baseCheckout, makeStaff, makeUser, product, setPaymentLink, setStock } from "./helpers";
 
 afterAll(async () => {
   await sql.end();
@@ -12,6 +12,7 @@ afterAll(async () => {
 beforeEach(async () => {
   await setStock("gaufres", null);
   await setStock("mini-pancakes", null);
+  await setPaymentLink("");
 });
 
 describe("prix", () => {
@@ -140,6 +141,7 @@ describe("stock", () => {
     const u2 = await makeUser();
     const o1 = await createOrder(u1, { ...baseCheckout, items });
     const o2 = await createOrder(u2, { ...baseCheckout, items });
+    await setPaymentLink("https://paiement.exemple.test/kalima");
     await declarePayment(u2.id, o2.reference);
     await sql`update orders set reservation_expires_at = now() - interval '1 minute' where id in (${o1.id}, ${o2.id})`;
     await expireStaleOrders();

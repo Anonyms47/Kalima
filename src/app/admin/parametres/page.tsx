@@ -8,7 +8,7 @@ import { SettingsForm } from "./settings-form";
 export const metadata = { title: "Paramètres" };
 
 export default async function AdminSettings() {
-  await requireStaff();
+  const staff = await requireStaff();
   const settings = await getSettings();
   const storage = storageMode();
   return (
@@ -22,7 +22,7 @@ export default async function AdminSettings() {
         </ul>
         <p className="mt-3 text-xs text-muted">Ces services se configurent par Drifty dans l&apos;hébergement (variables d&apos;environnement).</p>
       </Panel>
-      <SettingsForm settings={settings} />
+      <SettingsForm settings={settings} isOwner={staff.staff.role === "owner"} />
     </>
   );
 }

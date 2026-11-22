@@ -1,4 +1,5 @@
 import { sql } from "@/lib/server/db";
+import { saveSetting } from "@/lib/server/settings";
 
 let counter = 0;
 
@@ -36,4 +37,11 @@ export const baseCheckout = {
   note: null,
   giftMessage: null,
   referralCode: null,
+  acceptedTerms: true,
 };
+
+/** Lien de paiement enregistré dans les réglages (vide : paiement en ligne indisponible). */
+export async function setPaymentLink(link: string) {
+  const staff = await makeUser("reglages");
+  await saveSetting(sql, "payment", { provider: "manual_link", link, label: "", instructions: "" }, staff.id);
+}

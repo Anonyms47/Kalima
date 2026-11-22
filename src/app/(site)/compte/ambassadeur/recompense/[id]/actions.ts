@@ -23,6 +23,7 @@ export async function claimRewardAction(_prev: ClaimState, formData: FormData): 
       phone: String(formData.get("phone") ?? ""),
       deliveryArea: String(formData.get("deliveryArea") ?? "") || null,
       note: String(formData.get("note") ?? "") || null,
+      acceptedTerms: formData.get("acceptTerms") === "on",
     });
     reference = order.reference;
   } catch (error) {

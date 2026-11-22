@@ -24,6 +24,8 @@ export type Settings = {
   legal_notice: string;
   /** Box famille composée par le client puis envoyée sur WhatsApp (pas de prix en ligne). */
   family_box: { sweet: string[]; salty: string[] };
+  /** Identité civile du responsable de publication et du traitement : saisie par la propriétaire uniquement. */
+  publisher: { name: string };
 };
 
 export const DEFAULT_SETTINGS: Settings = {
@@ -43,6 +45,7 @@ export const DEFAULT_SETTINGS: Settings = {
     sweet: ["Gaufres", "Mini pancakes", "Brownies"],
     salty: ["Croque-monsieur", "Frites", "Nems", "Mini tortillas"],
   },
+  publisher: { name: "" },
 };
 
 async function load(db: Db): Promise<Settings> {

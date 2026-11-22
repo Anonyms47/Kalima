@@ -86,6 +86,11 @@ export function GeneralForm({ product }: { product: Product }) {
                 </div>
               </div>
               <div>
+                <label htmlFor="allergens" className="field-label">Allergènes de ce produit <span className="font-normal text-muted">(facultatif)</span></label>
+                <input id="allergens" name="allergens" maxLength={500} defaultValue={product.allergens} placeholder="Ex. gluten, œufs, lait, soja, arachides" className="field" />
+                <p className="field-hint">Affiché sur la fiche du produit, dans le panier et dans le récapitulatif de commande. N&apos;indiquez que des informations vérifiées sur la recette. Vide : seule l&apos;information générale est affichée.</p>
+              </div>
+              <div>
                 <label htmlFor="internalNote" className="field-label">Note interne <span className="font-normal text-muted">(jamais affichée aux clients)</span></label>
                 <textarea id="internalNote" name="internalNote" defaultValue={product.internal_note} rows={2} className="field" />
               </div>

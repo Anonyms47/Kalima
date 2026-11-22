@@ -61,6 +61,8 @@ function createClient(): Sql {
     // Pas de paramètre de démarrage (search_path…) : le pooler Supabase en mode
     // transaction ne les gère pas. Le chemin est réglé dans la base (migration 004).
     onnotice: () => {},
+    // Diagnostic (jamais activé en production) : une ligne par requête SQL, pour compter les requêtes par page.
+    ...(process.env.DATABASE_QUERY_LOG === "1" ? { debug: () => console.info("[sql]") } : {}),
     types: {
       // Les dates "date" restent des chaînes YYYY-MM-DD.
       date: { to: 1082, from: [1082], serialize: (v: string) => v, parse: (v: string) => v },

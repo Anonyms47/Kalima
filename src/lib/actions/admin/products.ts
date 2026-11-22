@@ -74,7 +74,7 @@ export async function updateProductAction(_prev: ActionResult, formData: FormDat
   await sql`
     update products set
       name = ${name}, slug = ${slug}, tagline = ${text(formData, "tagline", 160)},
-      description = ${text(formData, "description", 2000)}, included_note = ${text(formData, "includedNote", 160)},
+      description = ${text(formData, "description", 2000)}, included_note = ${text(formData, "includedNote", 160)}, allergens = ${text(formData, "allergens", 500)},
       internal_note = ${text(formData, "internalNote", 1000)}, stock_quantity = ${stock.value},
       manual_out_of_stock = ${manual}, is_family_box = ${isFamilyBox}, reward_eligible = ${rewardEligible},
       sort_order = ${Number(formData.get("sortOrder")) || 0}, updated_at = now()
@@ -128,9 +128,9 @@ export async function duplicateProductAction(formData: FormData) {
   const slug = `${source.slug}-copie-${Date.now().toString(36)}`.slice(0, 60);
   const copyId = await sql.begin(async (tx) => {
     const [copy] = await tx<{ id: string }[]>`
-      insert into products (slug, name, tagline, description, included_note, status, stock_quantity, manual_out_of_stock,
+      insert into products (slug, name, tagline, description, included_note, allergens, status, stock_quantity, manual_out_of_stock,
         is_family_box, reward_eligible, sort_order, internal_note)
-      values (${slug}, ${`${source.name} (copie)`}, ${source.tagline}, ${source.description}, ${source.included_note}, 'draft',
+      values (${slug}, ${`${source.name} (copie)`}, ${source.tagline}, ${source.description}, ${source.included_note}, ${source.allergens}, 'draft',
         ${source.stock_quantity}, ${source.manual_out_of_stock}, ${source.is_family_box}, ${source.reward_eligible},
         ${source.sort_order + 1}, ${source.internal_note})
       returning id`;

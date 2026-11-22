@@ -8,6 +8,7 @@ import { OrderStatusBadge } from "@/components/order-status-badge";
 import { OrderTimeline } from "@/components/order-timeline";
 import { PaidStamp, Receipt, ReceiptLine, ReceiptTotal } from "@/components/receipt";
 import { isProductionSite } from "@/lib/config";
+import { CONTRACT_THRESHOLD } from "@/lib/legal";
 import { formatDate, formatPrice } from "@/lib/format";
 import { requireUser } from "@/lib/server/auth";
 import { getOrderForUser } from "@/lib/server/order-queries";
@@ -38,7 +39,9 @@ export default async function OrderPage({ params, searchParams }: PageProps<"/co
 
       {nouvelle && awaiting ? (
         <Note className="mx-auto mt-8 max-w-md" signature="KALIMA">
-          Merci ! Votre commande est enregistrée. Il ne reste plus qu&apos;à la régler.
+          {paymentLink
+            ? "Merci ! Votre commande est enregistrée. Elle sera confirmée dès que KALIMA aura vérifié votre paiement."
+            : "Merci ! Votre demande est enregistrée. Elle n'est ni payée, ni confirmée : le paiement en ligne est momentanément indisponible."}
         </Note>
       ) : null}
 
@@ -56,8 +59,8 @@ export default async function OrderPage({ params, searchParams }: PageProps<"/co
           {awaiting ? (
             <section className="card overflow-hidden" aria-labelledby="paiement">
               <div className="bg-night p-6 text-white sm:p-7">
-                <h2 id="paiement" className="display text-2xl">Réglez votre commande</h2>
-                <p className="mt-1 text-white/75">Paiement de la totalité, en une fois.</p>
+                <h2 id="paiement" className="display text-2xl">{paymentLink ? "Réglez votre commande" : "Paiement en attente"}</h2>
+                <p className="mt-1 text-white/75">{paymentLink ? "Paiement de la totalité, en une fois." : "Le paiement en ligne est momentanément indisponible."}</p>
                 <p className="display tabular mt-4 text-5xl">{formatPrice(order.total)}</p>
               </div>
               <div className="space-y-4 p-6 sm:p-7">
@@ -82,8 +85,11 @@ export default async function OrderPage({ params, searchParams }: PageProps<"/co
                   </>
                 ) : (
                   <div className="space-y-3">
-                    <p className="rounded-2xl bg-warning-soft px-4 py-3 font-medium text-warning">
-                      Le paiement en ligne n&apos;est pas encore activé. Écrivez-nous sur WhatsApp avec votre référence : nous vous indiquerons comment régler.
+                    <p role="status" className="rounded-2xl bg-warning-soft px-4 py-3 font-medium text-warning">
+                      Cette commande n&apos;est ni payée, ni confirmée. Le paiement en ligne est momentanément indisponible : il pourra être effectué dès que KALIMA aura activé le lien de paiement. Revenez sur cette page, elle se mettra à jour.
+                    </p>
+                    <p className="text-sm text-muted">
+                      Une question ? Vous pouvez écrire à KALIMA sur WhatsApp en indiquant la référence {order.reference}. Cette conversation ne vaut ni paiement, ni confirmation de commande.
                     </p>
                     {!isProductionSite ? (
                       <p className="text-sm text-muted">Préproduction : aucun moyen de paiement n&apos;est relié, aucun encaissement n&apos;est simulé.</p>
@@ -160,6 +166,7 @@ export default async function OrderPage({ params, searchParams }: PageProps<"/co
                       {item.format_label}
                       {item.units ? ` · ${item.units} ${item.unit_label}${item.units > 1 ? "s" : ""}` : ""}
                       {item.supplements.length ? ` · ${item.supplements.map((s) => s.name).join(", ")}` : ""}
+                      {item.allergens ? <span className="block">Allergènes : {item.allergens}</span> : null}
                     </>
                   }
                 />
@@ -175,6 +182,24 @@ export default async function OrderPage({ params, searchParams }: PageProps<"/co
               {order.referral_code ? <ReceiptLine label="Code ambassadeur" value={order.referral_code} /> : null}
             </dl>
           </Receipt>
+          {order.terms_version && order.terms_accepted_at ? (
+            <section aria-labelledby="contrat" className="rounded-2xl border border-dashed border-kraft/60 bg-paper px-4 py-3 text-sm leading-relaxed">
+              <h2 id="contrat" className="hand text-xl leading-none text-kraft-deep">
+                {order.kind === "standard" && order.total >= CONTRACT_THRESHOLD ? "contrat électronique" : "conditions acceptées"}
+              </h2>
+              <p className="mt-1.5">
+                Vous avez accepté les{" "}
+                <Link href="/infos/conditions-de-vente" className="font-semibold text-violet underline decoration-lilac decoration-2 underline-offset-4">conditions de vente</Link> et la{" "}
+                <Link href="/infos/confidentialite" className="font-semibold text-violet underline decoration-lilac decoration-2 underline-offset-4">politique de confidentialité</Link>{" "}
+                le {formatDate(order.terms_accepted_at)} (version <span className="tabular">{order.terms_version}</span>).
+              </p>
+              {order.kind === "standard" && order.total >= CONTRACT_THRESHOLD ? (
+                <p className="mt-1.5 text-night/75">
+                  Cette commande est d&apos;au moins {formatPrice(CONTRACT_THRESHOLD)} : KALIMA conserve les éléments de ce contrat (récapitulatif, conditions acceptées, version et date), et vous pouvez les consulter ici à tout moment.
+                </p>
+              ) : null}
+            </section>
+          ) : null}
           {order.gift_message ? (
             <Note tilt="rotate-[1.5deg]" className="mx-2">
               {order.gift_message}

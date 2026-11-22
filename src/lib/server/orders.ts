@@ -8,6 +8,7 @@ import { audit, SYSTEM_ACTOR, type Actor } from "./audit";
 import { sql, type Db, type Tx } from "./db";
 import { enqueueOrderEmail } from "./notifications";
 import { normalizeCode, qualifyReferral, REFUND_REVOCATION, revokeReferralForOrder } from "./referrals";
+import { LEGAL_VERSION } from "../legal";
 import { loadSettings } from "./settings";
 
 export class OrderError extends Error {}
@@ -65,6 +66,8 @@ export type CheckoutInput = {
   note: string | null;
   giftMessage: string | null;
   referralCode: string | null;
+  /** Case « J'ai lu et j'accepte les conditions de vente et la politique de confidentialité ». */
+  acceptedTerms: boolean;
 };
 
 type LockedProduct = {
@@ -75,6 +78,7 @@ type LockedProduct = {
   manual_out_of_stock: boolean;
   is_family_box: boolean;
   reward_eligible: boolean;
+  allergens: string;
 };
 
 type PricedLine = {
@@ -102,7 +106,7 @@ async function lockProducts(tx: Tx, ids: string[]) {
   assertIds(ids);
   const unique = [...new Set(ids)].sort();
   return tx<LockedProduct[]>`
-    select id, name, status, stock_quantity, manual_out_of_stock, is_family_box, reward_eligible
+    select id, name, status, stock_quantity, manual_out_of_stock, is_family_box, reward_eligible, allergens
     from products where id = any(${unique}::uuid[]) order by id for update`;
 }
 
@@ -217,10 +221,10 @@ async function insertItems(tx: Tx, orderId: string, lines: PricedLine[], free = 
   for (const line of lines) {
     await tx`
       insert into order_items (order_id, product_id, product_name, format_label, units, unit_label,
-        box_base_price, supplements, box_price, boxes, line_total, sort_order)
+        box_base_price, supplements, box_price, boxes, line_total, sort_order, allergens)
       values (${orderId}, ${line.product.id}, ${line.product.name}, ${line.formatLabel}, ${line.units}, ${line.unitLabel},
         ${free ? 0 : line.basePrice}, ${tx.json(line.supplements.map(({ name, price }) => ({ name, price: free ? 0 : price })))},
-        ${free ? 0 : line.boxPrice}, ${line.boxes}, ${free ? 0 : line.lineTotal}, ${index++})`;
+        ${free ? 0 : line.boxPrice}, ${line.boxes}, ${free ? 0 : line.lineTotal}, ${index++}, ${line.product.allergens})`;
   }
 }
 
@@ -246,6 +250,9 @@ export async function createOrder(user: { id: string; email: string }, input: Ch
   if (!name) throw new OrderError("Indiquez votre nom.");
   if (!phone || toWhatsappNumber(phone).length < 9) throw new OrderError("Indiquez un numéro WhatsApp valide.");
   if (input.fulfillment !== "delivery" && input.fulfillment !== "pickup") throw new OrderError("Choisissez livraison ou retrait.");
+  if (input.acceptedTerms !== true) {
+    throw new OrderError("Pour commander, acceptez les conditions de vente et la politique de confidentialité.");
+  }
   if (!Array.isArray(input.items) || input.items.length === 0) throw new OrderError("Votre panier est vide.");
   if (input.items.length > 20) throw new OrderError("Votre panier contient trop de lignes.");
 
@@ -282,13 +289,13 @@ export async function createOrder(user: { id: string; email: string }, input: Ch
     const [order] = await tx<{ id: string; reference: string }[]>`
       insert into orders (reference, user_id, fulfillment, customer_name, customer_phone, customer_email,
         delivery_area, customer_note, gift_message, subtotal, total, ambassador_user_id, referral_code,
-        payment_method, stock_reserved, reservation_expires_at)
+        payment_method, stock_reserved, reservation_expires_at, terms_version, terms_accepted_at)
       values (${await nextOrderReference(tx)}, ${user.id}, ${input.fulfillment}, ${name}, ${phone}, ${user.email},
         ${input.fulfillment === "delivery" ? clean(input.deliveryArea, 120) : null},
         ${cleanMultiline(input.note, 600)}, ${cleanMultiline(input.giftMessage, 300)},
         ${subtotal}, ${subtotal}, ${ambassadorId}, ${ambassadorId ? referralCode : null},
         ${settings.payment.provider}, ${reserved},
-        now() + make_interval(mins => ${settings.reservation_minutes}))
+        now() + make_interval(mins => ${settings.reservation_minutes}), ${LEGAL_VERSION}, now())
       returning id, reference`;
     await insertItems(tx, order.id, lines);
     await logEvent(tx, order.id, null, "awaiting_payment", { userId: user.id, label: "Client" });
@@ -363,6 +370,10 @@ export async function declarePayment(userId: string, reference: string) {
   return sql.begin(async (tx) => {
     const order = await lockOrder(tx, { reference, userId });
     if (!order) throw new OrderError("Commande introuvable.");
+    // Sans lien de paiement, personne n'a pu payer : on ne laisse pas signaler un paiement.
+    if (!(await loadSettings(tx)).payment.link) {
+      throw new OrderError("Le paiement en ligne est momentanément indisponible. Aucun paiement n'est enregistré pour cette commande.");
+    }
     if (order.status !== "awaiting_payment") return { changed: false };
     if (order.payment_declared_at) return { changed: false };
     await tx`update orders set payment_declared_at = now(), updated_at = now() where id = ${order.id}`;
@@ -509,6 +520,7 @@ export type RewardClaimInput = {
   phone: string;
   deliveryArea: string | null;
   note: string | null;
+  acceptedTerms: boolean;
 };
 
 /**
@@ -520,6 +532,9 @@ export async function claimReward(user: { id: string; email: string }, input: Re
   const phone = clean(input.phone, 30);
   if (!name) throw new OrderError("Indiquez votre nom.");
   if (!phone || toWhatsappNumber(phone).length < 9) throw new OrderError("Indiquez un numéro WhatsApp valide.");
+  if (input.acceptedTerms !== true) {
+    throw new OrderError("Pour envoyer votre demande, acceptez les conditions de vente et la politique de confidentialité.");
+  }
 
   return sql.begin(async (tx) => {
     assertIds([input.rewardId, input.formatId]);
@@ -542,10 +557,10 @@ export async function claimReward(user: { id: string; email: string }, input: Re
 
     const [order] = await tx<{ id: string; reference: string }[]>`
       insert into orders (reference, user_id, kind, status, fulfillment, customer_name, customer_phone, customer_email,
-        delivery_area, customer_note, subtotal, total, payment_method, stock_reserved, reward_id)
+        delivery_area, customer_note, subtotal, total, payment_method, stock_reserved, reward_id, terms_version, terms_accepted_at)
       values (${await nextOrderReference(tx)}, ${user.id}, 'reward', 'reward_requested', ${input.fulfillment}, ${name}, ${phone}, ${user.email},
         ${input.fulfillment === "delivery" ? clean(input.deliveryArea, 120) : null}, ${cleanMultiline(input.note, 600)},
-        0, 0, 'reward', ${product.stock_quantity !== null}, ${reward.id})
+        0, 0, 'reward', ${product.stock_quantity !== null}, ${reward.id}, ${LEGAL_VERSION}, now())
       returning id, reference`;
     await insertItems(tx, order.id, lines, true);
     await tx`update rewards set status = 'requested', product_id = ${product.id}, order_id = ${order.id}, requested_at = now() where id = ${reward.id}`;

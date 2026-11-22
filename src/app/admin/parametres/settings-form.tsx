@@ -15,26 +15,27 @@ function Field({ id, label, hint, children }: { id: string; label: string; hint?
   );
 }
 
-export function SettingsForm({ settings }: { settings: Settings }) {
+export function SettingsForm({ settings, isOwner }: { settings: Settings; isOwner: boolean }) {
+  const ownerHint = isOwner ? undefined : "Réservé à la gérante.";
   return (
     <ActionForm action={saveSettingsAction} className="space-y-5">
       {(pending) => (
         <>
           <Panel title="Paiement">
             <div className="space-y-4">
-              <Field id="paymentLink" label="Lien de paiement" hint="Affiché au client avec le montant et la référence à indiquer. Vérifiez ce que ce lien permet réellement (montant, confirmation) avant de l'activer : la confirmation reste manuelle.">
-                <input id="paymentLink" name="paymentLink" type="url" defaultValue={settings.payment.link} placeholder="https://…" className="field" />
+              <Field id="paymentLink" label="Lien de paiement" hint={ownerHint ?? "Affiché au client avec le montant et la référence à indiquer. Tant qu'il est vide, le client est prévenu que le paiement en ligne est momentanément indisponible. Vérifiez ce que ce lien permet réellement (montant, confirmation) avant de l'activer : la confirmation reste manuelle."}>
+                <input id="paymentLink" name="paymentLink" type="url" defaultValue={settings.payment.link} placeholder="https://…" disabled={!isOwner} className="field disabled:opacity-60" />
               </Field>
               <div className="grid gap-4 sm:grid-cols-2">
-                <Field id="paymentLabel" label="Nom du moyen de paiement">
-                  <input id="paymentLabel" name="paymentLabel" defaultValue={settings.payment.label} placeholder="Ex. Wave" className="field" />
+                <Field id="paymentLabel" label="Nom du moyen de paiement" hint={ownerHint}>
+                  <input id="paymentLabel" name="paymentLabel" defaultValue={settings.payment.label} placeholder="Ex. Wave" disabled={!isOwner} className="field disabled:opacity-60" />
                 </Field>
                 <Field id="reservationMinutes" label="Durée de réservation du stock (minutes)" hint="Délai laissé au client pour payer avant de libérer les boîtes réservées.">
                   <input id="reservationMinutes" name="reservationMinutes" type="number" min={15} defaultValue={settings.reservation_minutes} className="field" />
                 </Field>
               </div>
-              <Field id="paymentInstructions" label="Instructions de paiement (facultatif)">
-                <textarea id="paymentInstructions" name="paymentInstructions" rows={2} defaultValue={settings.payment.instructions} className="field" />
+              <Field id="paymentInstructions" label="Instructions de paiement (facultatif)" hint={ownerHint}>
+                <textarea id="paymentInstructions" name="paymentInstructions" rows={2} defaultValue={settings.payment.instructions} disabled={!isOwner} className="field disabled:opacity-60" />
               </Field>
               <label className="flex items-start gap-3 rounded-xl border border-line p-4">
                 <input type="checkbox" name="ordersOpen" defaultChecked={settings.orders_open} className="mt-0.5 size-5 accent-[var(--color-violet)]" />
@@ -62,13 +63,13 @@ export function SettingsForm({ settings }: { settings: Settings }) {
             <div className="space-y-4">
               <Field id="announcement" label="Bandeau d'annonce (facultatif)"><input id="announcement" name="announcement" defaultValue={settings.announcement} className="field" /></Field>
               <Field id="homeNote" label="Petit mot de la page d'accueil"><input id="homeNote" name="homeNote" defaultValue={settings.home_note} className="field" /></Field>
-              <Field id="foodInfo" label="Informations alimentaires validées" hint="Ingrédients et allergènes. Ne publiez que des informations vérifiées sur les recettes et les étiquettes.">
-                <textarea id="foodInfo" name="foodInfo" rows={4} defaultValue={settings.food_info} className="field" />
-              </Field>
-              <Field id="salesTerms" label="Conditions de vente complètes">
-                <textarea id="salesTerms" name="salesTerms" rows={6} defaultValue={settings.sales_terms} className="field" />
-              </Field>
             </div>
+          </Panel>
+
+          <Panel title="Responsable de publication" hint="mentions légales et confidentialité">
+            <Field id="publisherName" label="Nom civil du responsable" hint={isOwner ? "Affiché dans les mentions légales et la politique de confidentialité. Laissé vide, aucun nom n'est affiché : n'indiquez que l'identité exacte du responsable." : "Réservé à la gérante."}>
+              <input id="publisherName" name="publisherName" defaultValue={settings.publisher.name} disabled={!isOwner} className="field disabled:opacity-60" />
+            </Field>
           </Panel>
 
           <Panel title="Box famille" hint="à composer, puis sur WhatsApp">

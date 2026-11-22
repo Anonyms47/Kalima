@@ -2,6 +2,7 @@
 
 import { useActionState, useState } from "react";
 import { Stepper } from "@/components/stepper";
+import { TermsConsent } from "@/components/terms-consent";
 import { unitsRange } from "@/lib/pricing";
 import type { Format } from "@/lib/server/catalog";
 import { claimRewardAction, type ClaimState } from "./actions";
@@ -75,6 +76,8 @@ export function ClaimForm({ rewardId, options, defaults }: { rewardId: string; o
           <textarea id="note" name="note" rows={2} className="field" />
         </div>
       </fieldset>
+
+      <TermsConsent />
 
       <button type="submit" disabled={pending || !selected} className="btn-primary w-full text-base sm:w-auto">
         {pending ? "Envoi…" : "Envoyer ma demande"}

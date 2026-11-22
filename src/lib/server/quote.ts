@@ -11,6 +11,8 @@ export type QuotedLine = {
   boxPrice: number;
   lineTotal: number;
   maxBoxes: number | null;
+  /** Allergènes propres au produit (vide si non renseignés). */
+  allergens: string;
 };
 
 export type Quote = { lines: QuotedLine[]; total: number; ok: boolean };
@@ -22,8 +24,8 @@ export type Quote = { lines: QuotedLine[]; total: number; ok: boolean };
 export async function quoteCart(items: CartLineInput[]): Promise<Quote> {
   const ids = [...new Set(items.map((i) => i.productId).filter((id) => /^[0-9a-f-]{36}$/.test(id)))];
   const products = ids.length
-    ? await sql<{ id: string; name: string; stock_quantity: number | null; manual_out_of_stock: boolean }[]>`
-        select id, name, stock_quantity, manual_out_of_stock from products where id = any(${ids}::uuid[]) and status = 'published'`
+    ? await sql<{ id: string; name: string; stock_quantity: number | null; manual_out_of_stock: boolean; allergens: string }[]>`
+        select id, name, stock_quantity, manual_out_of_stock, allergens from products where id = any(${ids}::uuid[]) and status = 'published'`
     : [];
   const formats = ids.length
     ? await sql<{ id: string; product_id: string; pricing: "fixed" | "per_unit"; price: number; min_units: number | null; max_units: number | null }[]>`
@@ -40,7 +42,7 @@ export async function quoteCart(items: CartLineInput[]): Promise<Quote> {
   for (const item of items) boxesPerProduct.set(item.productId, (boxesPerProduct.get(item.productId) ?? 0) + (Number(item.boxes) || 0));
 
   const lines = items.map((item, index): QuotedLine => {
-    const fail = (error: string): QuotedLine => ({ index, ok: false, error, boxPrice: 0, lineTotal: 0, maxBoxes: null });
+    const fail = (error: string): QuotedLine => ({ index, ok: false, error, boxPrice: 0, lineTotal: 0, maxBoxes: null, allergens: "" });
     const product = products.find((p) => p.id === item.productId);
     if (!product) return fail("Ce produit n'est plus proposé.");
     const a = availability(product);
@@ -60,7 +62,7 @@ export async function quoteCart(items: CartLineInput[]): Promise<Quote> {
       return { ...fail(`Il ne reste que ${a.maxBoxes} boîte${a.maxBoxes > 1 ? "s" : ""} de ce produit.`), maxBoxes: a.maxBoxes };
     }
     const price = boxPrice(format, units, chosen);
-    return { index, ok: true, error: null, boxPrice: price, lineTotal: price * boxes, maxBoxes: a.maxBoxes };
+    return { index, ok: true, error: null, boxPrice: price, lineTotal: price * boxes, maxBoxes: a.maxBoxes, allergens: product.allergens };
   });
 
   return { lines, total: lines.reduce((sum, l) => sum + l.lineTotal, 0), ok: lines.length > 0 && lines.every((l) => l.ok) };

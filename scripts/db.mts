@@ -15,6 +15,8 @@ const root = path.join(import.meta.dirname, "..", "db");
 
 async function migrate() {
   await sql`create table if not exists schema_migrations (name text primary key, applied_at timestamptz not null default now())`;
+  // Table interne : protégée comme les autres (aucun accès par l'API publique de Supabase).
+  await sql`alter table schema_migrations enable row level security`;
   const applied = new Set((await sql<{ name: string }[]>`select name from schema_migrations`).map((r) => r.name));
   const files = (await readdir(path.join(root, "migrations"))).filter((f) => f.endsWith(".sql")).sort();
   for (const file of files) {

@@ -209,7 +209,7 @@ export function CartView() {
             <dl className="space-y-2.5 text-[0.95rem]">
               {lines.map((line, index) => {
                 const q = quote?.lines[index];
-                return <ReceiptLine key={line.key} label={`${line.boxes} × ${line.name}`} value={q?.ok ? formatPrice(q.lineTotal) : "—"} />;
+                return <ReceiptLine key={line.key} label={`${line.boxes} × ${line.name}`} value={q?.ok ? formatPrice(q.lineTotal) : "—"} detail={q?.allergens ? `Allergènes : ${q.allergens}` : undefined} />;
               })}
               <ReceiptLine label="Livraison" value="à convenir" muted />
               <ReceiptTotal label="Total" value={total} />

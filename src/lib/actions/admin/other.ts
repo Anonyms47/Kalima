@@ -116,16 +116,17 @@ function lines(formData: FormData, key: string) {
 
 export async function saveSettingsAction(_prev: ActionResult, formData: FormData): Promise<ActionResult> {
   const staff = await requireStaff();
-  const paymentLink = text(formData, "paymentLink", 500);
+  const owner = staff.staff.role === "owner";
+  const current = await getSettings();
+
+  // Le lien, le nom et les instructions de paiement décident où va l'argent des clients : seule la propriétaire les modifie.
+  // Pour un gérant, les valeurs envoyées sont ignorées et les valeurs actuelles conservées.
+  const paymentLink = owner ? text(formData, "paymentLink", 500) : current.payment.link;
   if (paymentLink && !/^https:\/\/\S+$/.test(paymentLink)) return { error: "Le lien de paiement doit commencer par https://" };
-  // Le lien de paiement décide où va l'argent des clients : seule la gérante peut le changer.
-  if (staff.staff.role !== "owner" && paymentLink !== (await getSettings()).payment.link) {
-    return { error: "Seule la gérante peut modifier le lien de paiement." };
-  }
-  const whatsappLink = text(formData, "whatsappLink", 200);
-  if (whatsappLink && !/^https:\/\/\S+$/.test(whatsappLink)) return { error: "Le lien WhatsApp doit commencer par https://" };
   const minutes = Number(formData.get("reservationMinutes"));
   if (!Number.isInteger(minutes) || minutes < 15 || minutes > 7 * 24 * 60) return { error: "Durée de réservation : entre 15 minutes et 7 jours." };
+  const whatsappLink = text(formData, "whatsappLink", 200);
+  if (whatsappLink && !/^https:\/\/\S+$/.test(whatsappLink)) return { error: "Le lien WhatsApp doit commencer par https://" };
   const contactEmail = text(formData, "contactEmail", 120);
   if (contactEmail && !EMAIL_PATTERN.test(contactEmail)) return { error: "L'e-mail de contact est invalide." };
   const mapUrl = text(formData, "pickupMapUrl", 500);
@@ -143,21 +144,31 @@ export async function saveSettingsAction(_prev: ActionResult, formData: FormData
     },
     hours: text(formData, "hours", 120),
     pickup: { area: text(formData, "pickupArea", 80), details: text(formData, "pickupDetails", 500), map_url: mapUrl },
-    payment: { provider: "manual_link", link: paymentLink, label: text(formData, "paymentLabel", 60), instructions: text(formData, "paymentInstructions", 1000) },
+    payment: {
+      provider: "manual_link",
+      link: paymentLink,
+      label: owner ? text(formData, "paymentLabel", 60) : current.payment.label,
+      instructions: owner ? text(formData, "paymentInstructions", 1000) : current.payment.instructions,
+    },
     reservation_minutes: minutes,
     orders_open: formData.get("ordersOpen") === "on",
     announcement: text(formData, "announcement", 200),
     home_note: text(formData, "homeNote", 200),
     reward_supplements_policy: policy,
-    food_info: text(formData, "foodInfo", 6000),
-    sales_terms: text(formData, "salesTerms", 20000),
     family_box: { sweet: lines(formData, "familySweet"), salty: lines(formData, "familySalty") },
   };
+  // Identité civile du responsable (mentions légales, confidentialité) : propriétaire uniquement.
+  if (owner) values.publisher = { name: text(formData, "publisherName", 120) };
+
   await sql.begin(async (tx) => {
     for (const [key, value] of Object.entries(values)) {
       await saveSetting(tx, key as keyof Settings, value as never, staff.id);
     }
-    await audit(tx, staffActor(staff), "settings.updated", "settings", null, { payment_link: paymentLink ? "renseigné" : "vide", orders_open: values.orders_open });
+    await audit(tx, staffActor(staff), "settings.updated", "settings", null, {
+      payment_link: paymentLink ? "renseigné" : "vide",
+      payment_link_changed: paymentLink !== current.payment.link,
+      orders_open: values.orders_open,
+    });
   });
   revalidatePath("/", "layout");
   return { ok: true, message: "Paramètres enregistrés." };

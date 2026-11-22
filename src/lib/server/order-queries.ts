@@ -9,6 +9,7 @@ export type OrderItem = {
   units: number | null;
   unit_label: string | null;
   supplements: { name: string; price: number }[];
+  allergens: string;
   box_base_price: number;
   box_price: number;
   boxes: number;
@@ -45,6 +46,8 @@ export type OrderDetail = {
   payment_reference: string | null;
   refunded_amount: number | null;
   reservation_expires_at: string | null;
+  terms_version: string | null;
+  terms_accepted_at: string | null;
   created_at: string;
   items: OrderItem[];
   events: OrderEvent[];
@@ -54,7 +57,7 @@ async function withDetails(order: Omit<OrderDetail, "items" | "events"> | undefi
   if (!order) return null;
   const [items, events] = await Promise.all([
     sql<OrderItem[]>`
-      select id, product_name, format_label, units, unit_label, supplements, box_base_price, box_price, boxes, line_total
+      select id, product_name, format_label, units, unit_label, supplements, allergens, box_base_price, box_price, boxes, line_total
       from order_items where order_id = ${order.id} order by sort_order`,
     sql<OrderEvent[]>`
       select id, from_status, to_status, actor_label, note, created_at
@@ -66,7 +69,7 @@ async function withDetails(order: Omit<OrderDetail, "items" | "events"> | undefi
 const orderColumns = () => sql`
   id, reference, user_id, kind, status, fulfillment, customer_name, customer_phone, customer_email,
   delivery_area, customer_note, gift_message, total, referral_code, payment_declared_at, paid_at,
-  paid_amount, payment_reference, refunded_amount, reservation_expires_at, created_at`;
+  paid_amount, payment_reference, refunded_amount, reservation_expires_at, terms_version, terms_accepted_at, created_at`;
 
 /** Une commande n'est visible que par son propriétaire. */
 export async function getOrderForUser(userId: string, reference: string) {

@@ -107,6 +107,7 @@ describe("programme ambassadeur", () => {
       phone: "77 123 45 67",
       deliveryArea: null,
       note: null,
+      acceptedTerms: true,
     };
     await expect(claimReward(amb, { ...claim, productId: family.id })).rejects.toThrow(/ne fait pas partie/);
 

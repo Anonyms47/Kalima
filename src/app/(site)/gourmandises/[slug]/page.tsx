@@ -43,6 +43,14 @@ export default async function ProductPage({ params }: PageProps<"/gourmandises/[
               <CheckIcon className="size-4" /> {product.included_note}
             </p>
           ) : null}
+          <aside aria-labelledby="allergenes" className="mt-6 rounded-2xl border border-dashed border-kraft/60 bg-paper px-4 py-3 text-sm leading-relaxed">
+            <p id="allergenes" className="hand text-xl leading-none text-kraft-deep">allergènes</p>
+            {product.allergens ? <p className="mt-1.5 font-semibold">Pour ce produit : {product.allergens}.</p> : null}
+            <p className="mt-1.5 text-night/75">
+              Nos produits contiennent ou peuvent contenir du gluten, des œufs, du lait et du soja. Certains toppings et suppléments peuvent contenir des arachides ou des fruits à coque. Préparés dans un espace partagé : des traces sont possibles.{" "}
+              <Link href="/infos/informations-alimentaires" className="font-semibold text-violet underline decoration-lilac decoration-2 underline-offset-4">Tout savoir sur les allergènes</Link>
+            </p>
+          </aside>
           <ProductConfigurator
             product={{
               id: product.id,

@@ -4,7 +4,7 @@
   "private": true,
   "scripts": {
     "dev": "next dev",
-    "build": "next build",
+    "build": "tsx scripts/migrate-on-deploy.mts && next build",
     "start": "next start",
     "lint": "eslint",
     "db:migrate": "tsx --env-file-if-exists=.env.local scripts/db.mts migrate",
@@ -13,10 +13,11 @@
     "staff:add": "tsx --env-file-if-exists=.env.local scripts/add-staff.mts",
     "login:link": "tsx --env-file-if-exists=.env.local scripts/login-link.mts",
     "test": "vitest run",
-    "typecheck": "next typegen && tsc --noEmit"
+    "typecheck": "next typegen && tsc --noEmit",
+    "backup": "tsx --env-file-if-exists=.env.local scripts/backup.mts"
   },
   "dependencies": {
-    "next": "16.4.3",
+    "next": "16.4.6",
     "postgres": "^3.4.9",
     "react": "19.3.0",
     "react-dom": "19.3.0",
@@ -31,7 +32,7 @@
     "@types/react-dom": "^19",
     "axe-core": "^4.14.0",
     "eslint": "^9",
-    "eslint-config-next": "16.4.3",
+    "eslint-config-next": "16.4.6",
     "playwright-core": "^1.64.1",
     "tailwindcss": "^4",
     "tsx": "^4.23.15",

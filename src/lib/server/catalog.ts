@@ -26,6 +26,8 @@ export type Product = {
   tagline: string;
   description: string;
   included_note: string;
+  /** Allergènes propres à ce produit, saisis et vérifiés par la gérante (vide : information générale seulement). */
+  allergens: string;
   status: ProductStatus;
   stock_quantity: number | null;
   manual_out_of_stock: boolean;
@@ -73,7 +75,7 @@ function toPublic(product: Product): PublicProduct {
 }
 
 const productColumns = () => sql`
-  id, slug, name, tagline, description, included_note, status, stock_quantity,
+  id, slug, name, tagline, description, included_note, allergens, status, stock_quantity,
   manual_out_of_stock, is_family_box, reward_eligible, sort_order, internal_note`;
 
 /** Catalogue public : produits publiés seulement. */

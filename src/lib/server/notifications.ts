@@ -36,7 +36,7 @@ async function buildOrderEmailData(orderId: string, settings: Awaited<ReturnType
   >`select reference, customer_name, fulfillment, kind, total, paid_amount, gift_message from orders where id = ${orderId}`;
   if (!order) return null;
   const items = await sql<OrderEmailData["items"]>`
-    select product_name, format_label, units, unit_label, supplements, box_price, boxes, line_total
+    select product_name, format_label, units, unit_label, supplements, allergens, box_price, boxes, line_total
     from order_items where order_id = ${orderId} order by sort_order`;
   return {
     firstName: order.customer_name.trim().split(/\s+/)[0] || "et merci",

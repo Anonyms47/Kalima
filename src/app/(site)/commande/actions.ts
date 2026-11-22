@@ -25,6 +25,7 @@ const schema = z.object({
   note: z.string().max(2000).nullable(),
   giftMessage: z.string().max(1000).nullable(),
   referralCode: z.string().max(40).nullable(),
+  acceptedTerms: z.boolean(),
 });
 
 export type PlaceOrderResult = { ok: true; reference: string } | { ok: false; error: string };
