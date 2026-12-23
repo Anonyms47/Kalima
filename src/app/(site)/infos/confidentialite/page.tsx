@@ -53,7 +53,7 @@ export default async function PrivacyPage() {
       <section>
         <h2 id="donnees">2. Les données enregistrées</h2>
         <ul>
-          <li>Votre nom, votre adresse e-mail et votre numéro de téléphone ou WhatsApp.</li>
+          <li>Votre nom, votre adresse e-mail et votre numéro de téléphone ou WhatsApp. Si vous commandez sans compte, l&apos;adresse e-mail n&apos;est pas demandée.</li>
           <li>Votre adresse, votre quartier et votre repère de livraison, si vous demandez une livraison.</li>
           <li>Le contenu et l&apos;historique de vos commandes.</li>
           <li>Votre petit mot personnalisé et vos éventuelles précisions.</li>
@@ -61,7 +61,7 @@ export default async function PrivacyPage() {
           <li>Vos demandes de box famille et d&apos;événements.</li>
           <li>Votre compte client.</li>
           <li>Pour les ambassadeurs : votre code et le nombre de filleuls validés.</li>
-          <li>Des données techniques de sécurité et de connexion (par exemple l&apos;adresse IP lors d&apos;une demande de code de connexion).</li>
+          <li>Des données techniques de sécurité et de connexion (par exemple l&apos;adresse IP lors d&apos;une demande de code de connexion ou d&apos;une commande sans compte).</li>
           <li>Les cookies strictement nécessaires au fonctionnement du site (voir plus bas).</li>
         </ul>
         <p>
@@ -92,6 +92,7 @@ export default async function PrivacyPage() {
           <li><strong>Vercel</strong> héberge l&apos;application ;</li>
           <li><strong>Supabase</strong> héberge la base de données et le stockage des photos ;</li>
           <li><strong>Brevo</strong> envoie les e-mails ;</li>
+          <li><strong>WhatsApp</strong> transmet nos échanges : si vous commandez sans compte, le récapitulatif de votre commande y est préparé, et c&apos;est vous qui choisissez de l&apos;envoyer ;</li>
           <li>le <strong>service de livraison</strong> (par exemple Yango), quand une livraison est organisée : il reçoit les informations nécessaires au trajet.</li>
         </ul>
         <p>
@@ -127,6 +128,7 @@ export default async function PrivacyPage() {
         <ul>
           <li>un cookie de <strong>session</strong>, pour vous garder connecté (30 jours pour un client) ;</li>
           <li>votre <strong>panier</strong> et le brouillon de votre petit mot, conservés dans votre navigateur ;</li>
+          <li>si vous commandez sans compte, le récapitulatif de votre dernière commande, jusqu&apos;à la fermeture de l&apos;onglet ;</li>
           <li>si vous arrivez par le lien d&apos;un ambassadeur, un cookie qui mémorise son code pendant <strong>30 jours</strong>.</li>
         </ul>
         <p>
@@ -159,7 +161,7 @@ export default async function PrivacyPage() {
           <li>Accès nominatifs pour l&apos;équipe, avec des rôles distincts (gérante et gérants).</li>
           <li>Échanges chiffrés (HTTPS) sur tout le site.</li>
           <li>Journal des actions sensibles de l&apos;équipe.</li>
-          <li>Base de données protégée table par table, et chaque commande n&apos;est visible que par son client.</li>
+          <li>Base de données protégée table par table, et chaque commande n&apos;est visible que par l&apos;équipe et, avec un compte, par son client.</li>
           <li>Photos réencodées à l&apos;envoi, ce qui supprime aussi les informations cachées qu&apos;elles pourraient contenir.</li>
         </ul>
         <p>Dernière mise à jour : {LEGAL_UPDATED_LABEL}.</p>

@@ -11,6 +11,7 @@ export const metadata = { title: "Commandes" };
 function nextStep(o: AdminOrderRow): { text: string; hot: boolean } | null {
   switch (o.status) {
     case "awaiting_payment":
+      if (o.guest) return { text: "à régler sur WhatsApp", hot: true };
       return o.payment_declared_at ? { text: "paiement signalé : à vérifier", hot: true } : { text: "attend le paiement du client", hot: false };
     case "reward_requested":
       return { text: "box offerte à valider", hot: true };
@@ -99,6 +100,7 @@ export default async function AdminOrders({ searchParams }: PageProps<"/admin/co
                       <span className="font-bold">{o.customer_name}</span>
                       <span className="flex flex-wrap items-center gap-1.5">
                         {o.kind === "reward" ? <Pill tone="violet">Box offerte</Pill> : null}
+                        {o.guest ? <Pill tone="violet">Sans compte</Pill> : null}
                         {o.payment_declared_at && o.status === "awaiting_payment" ? <Pill tone="danger">Paiement signalé</Pill> : null}
                         <OrderStatusBadge status={o.status} />
                       </span>

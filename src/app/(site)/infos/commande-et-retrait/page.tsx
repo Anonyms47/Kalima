@@ -10,7 +10,7 @@ export default async function OrderInfoPage() {
     <InfoPage eyebrow="Infos pratiques" title="Commande, livraison et retrait">
       <section>
         <h2>Commander</h2>
-        <p>Composez votre boîte, ajoutez vos suppléments, puis validez votre commande avec votre e-mail. Tout est préparé à la commande.</p>
+        <p>Composez votre boîte, ajoutez vos suppléments, puis validez votre commande. Pas besoin de compte : elle est enregistrée et WhatsApp s&apos;ouvre avec le récapitulatif à nous envoyer. Avec un compte, vous suivez aussi votre commande en ligne et par e-mail. Tout est préparé à la commande.</p>
         <p>Pour un mélange gaufres et pancakes ou un emballage particulier, contactez-nous directement : nous vous proposons un prix adapté.</p>
       </section>
       <section>
@@ -47,7 +47,7 @@ export default async function OrderInfoPage() {
       </section>
       <section>
         <h2>Annulation</h2>
-        <p>Vous pouvez annuler en ligne tant que le paiement n&apos;a pas été effectué. Une fois le paiement vérifié, la commande est prise en charge : pour tout incident, contactez KALIMA, qui étudie chaque situation.</p>
+        <p>Tant que le paiement n&apos;a pas été effectué, vous pouvez annuler depuis votre compte, ou sur WhatsApp si vous avez commandé sans compte. Une fois le paiement vérifié, la commande est prise en charge : pour tout incident, contactez KALIMA, qui étudie chaque situation.</p>
       </section>
     </InfoPage>
   );

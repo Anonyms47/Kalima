@@ -81,7 +81,10 @@ export default async function TermsPage() {
           Vous choisissez les produits, les formats, les suppléments et le nombre de boîtes, puis vous vérifiez le récapitulatif avant de continuer. Le montant est toujours recalculé par le site au moment de la commande : seul ce montant fait foi.
         </p>
         <p>
-          Recevoir votre demande de commande ne signifie pas que la commande est payée ou confirmée. <strong>La commande est confirmée seulement après la vérification, par KALIMA, du paiement intégral.</strong> Vous recevez alors un e-mail de confirmation.
+          Vous pouvez commander avec un compte, ou sans compte en laissant votre nom et votre numéro. Sans compte, votre commande est enregistrée, puis WhatsApp s&apos;ouvre avec un récapitulatif à envoyer à KALIMA : la suite s&apos;organise dans cette conversation. Si le message envoyé diffère de la commande enregistrée sur le site, c&apos;est la commande enregistrée qui fait foi.
+        </p>
+        <p>
+          Recevoir votre demande de commande ne signifie pas que la commande est payée ou confirmée. <strong>La commande est confirmée seulement après la vérification, par KALIMA, du paiement intégral.</strong> Vous recevez alors un e-mail de confirmation ou, si vous avez commandé sans compte, un message de KALIMA sur WhatsApp.
         </p>
       </section>
 
@@ -90,12 +93,12 @@ export default async function TermsPage() {
         <ul>
           <li>Les commandes ordinaires du site se paient en totalité, en une seule fois.</li>
           <li>
-            Le paiement se fait avec le lien de paiement enregistré par KALIMA. Tant que ce lien n&apos;est pas disponible, le site vous indique que le paiement en ligne est momentanément indisponible : aucune commande n&apos;est alors considérée comme payée.
+            Le paiement se fait avec le lien de paiement enregistré par KALIMA, affiché dans votre compte ou transmis sur WhatsApp si vous avez commandé sans compte. Tant que ce lien n&apos;est pas disponible, le site vous indique que le paiement en ligne est momentanément indisponible : aucune commande n&apos;est alors considérée comme payée.
           </li>
           <li>KALIMA peut vérifier le paiement à la main avant de lancer la préparation.</li>
           <li>Échanger avec KALIMA sur WhatsApp ne vaut ni paiement, ni confirmation de commande.</li>
           <li>
-            Pour toute commande d&apos;un montant égal ou supérieur à {formatPrice(CONTRACT_THRESHOLD)}, KALIMA conserve les éléments du contrat électronique : le récapitulatif de la commande, les conditions acceptées, leur version et la date d&apos;acceptation. Vous y avez accès à tout moment depuis la page de suivi de votre commande, dans votre compte.
+            Pour toute commande d&apos;un montant égal ou supérieur à {formatPrice(CONTRACT_THRESHOLD)}, KALIMA conserve les éléments du contrat électronique : le récapitulatif de la commande, les conditions acceptées, leur version et la date d&apos;acceptation. Vous y avez accès à tout moment depuis la page de suivi de votre commande, dans votre compte ; si vous avez commandé sans compte, demandez-les à KALIMA en indiquant votre numéro de commande.
           </li>
         </ul>
       </section>
@@ -104,7 +107,7 @@ export default async function TermsPage() {
         <h2 id="preparation">6. Préparation et annulation</h2>
         <p>Les produits sont fabriqués à la demande. Après la vérification du paiement, la commande est confirmée puis préparée.</p>
         <p>
-          Tant que vous n&apos;avez pas payé, vous pouvez annuler votre commande depuis votre compte. Dès que le paiement a été signalé ou vérifié, l&apos;annulation ou la modification ne peut plus se faire automatiquement : contactez KALIMA rapidement, notamment en cas d&apos;erreur. Une fois la préparation commencée, aucune annulation ni modification n&apos;est possible depuis le compte.
+          Tant que vous n&apos;avez pas payé, vous pouvez annuler votre commande depuis votre compte ou, si vous avez commandé sans compte, en écrivant à KALIMA sur WhatsApp. Dès que le paiement a été signalé ou vérifié, l&apos;annulation ou la modification ne peut plus se faire automatiquement : contactez KALIMA rapidement, notamment en cas d&apos;erreur. Une fois la préparation commencée, aucune annulation ni modification n&apos;est possible depuis le compte.
         </p>
         <p>Toute demande exceptionnelle est étudiée directement par KALIMA, selon l&apos;état réel de la préparation.</p>
       </section>
@@ -126,14 +129,14 @@ export default async function TermsPage() {
 
       <section>
         <h2 id="suivi">8. Le suivi de votre commande</h2>
-        <p>Vous êtes prévenu par e-mail, à l&apos;adresse de votre compte, à chacune de ces étapes :</p>
+        <p>Vous êtes prévenu à chacune de ces étapes, par e-mail à l&apos;adresse de votre compte ou, si vous avez commandé sans compte, par KALIMA sur WhatsApp :</p>
         <ol>
           <li>le paiement est vérifié et la commande est confirmée ;</li>
           <li>la préparation a commencé ;</li>
           <li>la commande est prête, ou en cours de livraison ;</li>
           <li>la commande est remise ou livrée.</li>
         </ol>
-        <p>Chaque changement d&apos;étape est enregistré dans le journal de KALIMA. Vous pouvez aussi suivre votre commande à tout moment dans votre compte.</p>
+        <p>Chaque changement d&apos;étape est enregistré dans le journal de KALIMA. Avec un compte, vous pouvez aussi suivre votre commande à tout moment sur le site.</p>
       </section>
 
       <section>

@@ -24,6 +24,7 @@ export default async function AdminOrderPage({ params }: PageProps<"/admin/comma
   const order = await getOrderById(id);
   if (!order) notFound();
   const notifications = await listNotifications({ orderId: order.id });
+  const guest = order.user_id === null;
   const firstName = order.customer_name.split(" ")[0];
   const wa = whatsappUrl(toWhatsappNumber(order.customer_phone), `Bonjour ${firstName}, c'est KALIMA au sujet de votre commande ${order.reference}. `);
 
@@ -37,6 +38,7 @@ export default async function AdminOrderPage({ params }: PageProps<"/admin/comma
         actions={
           <>
             {order.kind === "reward" ? <Pill tone="violet">Box offerte</Pill> : null}
+            {guest ? <Pill tone="violet">Sans compte</Pill> : null}
             <OrderStatusBadge status={order.status} className="!px-3 !py-1.5 !text-sm" />
           </>
         }
@@ -52,7 +54,12 @@ export default async function AdminOrderPage({ params }: PageProps<"/admin/comma
                 Le client a signalé son paiement le {formatDate(order.payment_declared_at)}. Vérifiez sa réception avant de confirmer.
               </p>
             ) : null}
-            <OrderActions orderId={order.id} status={order.status} fulfillment={order.fulfillment} kind={order.kind} total={order.total} paid={Boolean(order.paid_at)} />
+            {guest && order.status === "awaiting_payment" ? (
+              <p className="mb-4 rounded-xl bg-mist px-4 py-3 text-sm">
+                Commande passée sans compte. Le client a pu modifier le message WhatsApp avant de l&apos;envoyer : <strong>le contenu et le total affichés ici font foi.</strong>
+              </p>
+            ) : null}
+            <OrderActions orderId={order.id} status={order.status} fulfillment={order.fulfillment} kind={order.kind} total={order.total} paid={Boolean(order.paid_at)} guest={guest} />
           </Panel>
 
           <Panel
@@ -119,7 +126,7 @@ export default async function AdminOrderPage({ params }: PageProps<"/admin/comma
             <dl className="space-y-2 text-sm">
               <div><dt className="text-muted">Nom</dt><dd className="font-semibold">{order.customer_name}</dd></div>
               <div><dt className="text-muted">WhatsApp</dt><dd className="font-semibold">{order.customer_phone}</dd></div>
-              <div><dt className="text-muted">E-mail</dt><dd className="break-all">{order.customer_email}</dd></div>
+              <div><dt className="text-muted">E-mail</dt><dd className="break-all">{order.customer_email ?? "Aucun (commande sans compte)"}</dd></div>
               {order.delivery_area ? <div><dt className="text-muted">Zone de livraison</dt><dd>{order.delivery_area}</dd></div> : null}
               {order.referral_code ? <div><dt className="text-muted">Code ambassadeur</dt><dd className="tabular">{order.referral_code}</dd></div> : null}
             </dl>
@@ -132,7 +139,7 @@ export default async function AdminOrderPage({ params }: PageProps<"/admin/comma
           </Panel>
 
           <Panel title="E-mails">
-            {notifications.length ? <NotificationList rows={notifications} /> : <p className="text-sm text-muted">Aucun e-mail pour l&apos;instant.</p>}
+            {notifications.length ? <NotificationList rows={notifications} /> : <p className="text-sm text-muted">{guest ? "Commande sans compte : aucun e-mail n'est envoyé. Prévenez le client sur WhatsApp." : "Aucun e-mail pour l'instant."}</p>}
           </Panel>
 
           <Panel title="Historique">

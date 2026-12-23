@@ -244,7 +244,11 @@ function cleanMultiline(value: string | null | undefined, max: number) {
   return v ? v.slice(0, max) : null;
 }
 
-export async function createOrder(user: { id: string; email: string }, input: CheckoutInput) {
+/** Commande sans compte : tout se règle à la main sur WhatsApp, le stock est donc gardé au moins une journée. */
+const GUEST_RESERVATION_MINUTES = 24 * 60;
+
+/** `user` vaut null pour une commande sans compte (ni e-mail, ni suivi en ligne, ni parrainage). */
+export async function createOrder(user: { id: string; email: string } | null, input: CheckoutInput) {
   const name = clean(input.name, 80);
   const phone = clean(input.phone, 30);
   if (!name) throw new OrderError("Indiquez votre nom.");
@@ -269,7 +273,8 @@ export async function createOrder(user: { id: string; email: string }, input: Ch
     // Parrainage : code fixé à la commande, jamais son propre code.
     let ambassadorId: string | null = null;
     let referralCode: string | null = null;
-    if (input.referralCode && normalizeCode(input.referralCode)) {
+    // Sans compte, impossible de vérifier que le client n'utilise pas son propre code : il est ignoré.
+    if (user && input.referralCode && normalizeCode(input.referralCode)) {
       referralCode = normalizeCode(input.referralCode);
       const [amb] = await tx<{ user_id: string; phone: string | null }[]>`
         select a.user_id, u.phone from ambassadors a join users u on u.id = a.user_id
@@ -290,15 +295,16 @@ export async function createOrder(user: { id: string; email: string }, input: Ch
       insert into orders (reference, user_id, fulfillment, customer_name, customer_phone, customer_email,
         delivery_area, customer_note, gift_message, subtotal, total, ambassador_user_id, referral_code,
         payment_method, stock_reserved, reservation_expires_at, terms_version, terms_accepted_at)
-      values (${await nextOrderReference(tx)}, ${user.id}, ${input.fulfillment}, ${name}, ${phone}, ${user.email},
+      values (${await nextOrderReference(tx)}, ${user?.id ?? null}, ${input.fulfillment}, ${name}, ${phone}, ${user?.email ?? null},
         ${input.fulfillment === "delivery" ? clean(input.deliveryArea, 120) : null},
         ${cleanMultiline(input.note, 600)}, ${cleanMultiline(input.giftMessage, 300)},
         ${subtotal}, ${subtotal}, ${ambassadorId}, ${ambassadorId ? referralCode : null},
         ${settings.payment.provider}, ${reserved},
-        now() + make_interval(mins => ${settings.reservation_minutes}), ${LEGAL_VERSION}, now())
+        now() + make_interval(mins => ${user ? settings.reservation_minutes : Math.max(settings.reservation_minutes, GUEST_RESERVATION_MINUTES)}), ${LEGAL_VERSION}, now())
       returning id, reference`;
     await insertItems(tx, order.id, lines);
-    await logEvent(tx, order.id, null, "awaiting_payment", { userId: user.id, label: "Client" });
+    await logEvent(tx, order.id, null, "awaiting_payment", { userId: user?.id ?? null, label: user ? "Client" : "Client (sans compte)" });
+    if (!user) return order;
 
     // Coordonnées mémorisées pour les prochaines commandes.
     await tx`
@@ -341,11 +347,11 @@ export async function expireStaleOrders() {
 type OrderRow = {
   id: string;
   reference: string;
-  user_id: string;
+  user_id: string | null;
   kind: "standard" | "reward";
   status: OrderStatus;
   fulfillment: Fulfillment;
-  customer_email: string;
+  customer_email: string | null;
   total: number;
   stock_reserved: boolean;
   payment_declared_at: string | null;
@@ -501,7 +507,8 @@ export async function transitionOrder(orderId: string, to: OrderStatus, actor: A
     }
 
     const kind = EMAIL_FOR_STATUS[to];
-    const notificationId = kind ? await enqueueOrderEmail(tx, order.id, kind, order.customer_email) : null;
+    // Commande sans compte : pas d'e-mail, l'équipe prévient le client sur WhatsApp.
+    const notificationId = kind && order.customer_email ? await enqueueOrderEmail(tx, order.id, kind, order.customer_email) : null;
     return { changed: true, notificationId };
   });
 }

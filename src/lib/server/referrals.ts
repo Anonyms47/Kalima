@@ -72,10 +72,10 @@ export async function activateAmbassador(userId: string) {
  */
 export async function qualifyReferral(
   tx: Db,
-  order: { id: string; user_id: string; kind: string; ambassador_user_id: string | null },
+  order: { id: string; user_id: string | null; kind: string; ambassador_user_id: string | null },
   actor: Actor,
 ) {
-  if (order.kind !== "standard" || !order.ambassador_user_id || order.ambassador_user_id === order.user_id) return;
+  if (order.kind !== "standard" || !order.user_id || !order.ambassador_user_id || order.ambassador_user_id === order.user_id) return;
   // Verrou sur l'ambassadeur : les qualifications simultanées sont sérialisées.
   await tx`select user_id from ambassadors where user_id = ${order.ambassador_user_id} for update`;
   const [inserted] = await tx`

@@ -10,11 +10,17 @@ import { useCart } from "@/components/cart/cart-context";
 import { lineDetail } from "@/components/cart/cart-line-summary";
 import { useQuote } from "@/components/cart/use-quote";
 import { readPetitMot, savePetitMot } from "@/lib/petit-mot";
-import { GiftIcon, PinIcon } from "@/components/icons";
+import { GiftIcon, PinIcon, WhatsappIcon } from "@/components/icons";
 import { formatPrice } from "@/lib/format";
 import { placeOrderAction } from "./actions";
 
+/** Dernière commande sans compte, gardée jusqu'à la fermeture de l'onglet : au retour de WhatsApp, la confirmation est toujours là. */
+const SENT_KEY = "kalima_commande_envoyee";
+const LOGIN_HREF = "/connexion?suite=/commande";
+
 type Props = {
+  /** Commande sans compte : enregistrée puis envoyée sur WhatsApp. */
+  guest: boolean;
   defaults: { name: string; phone: string; email: string; referralCode: string };
   pickupArea: string;
   ordersOpen: boolean;
@@ -23,13 +29,27 @@ type Props = {
   whatsappHref: string | null;
 };
 
-export function CheckoutForm({ defaults, pickupArea, ordersOpen, paymentAvailable, whatsappHref }: Props) {
+export function CheckoutForm({ guest, defaults, pickupArea, ordersOpen, paymentAvailable, whatsappHref }: Props) {
   const router = useRouter();
   const { lines, ready, clear } = useCart();
   const { quote, loading } = useQuote(lines, ready);
   const [fulfillment, setFulfillment] = useState<"delivery" | "pickup">("delivery");
   const [error, setError] = useState<string | null>(null);
+  const [sent, setSent] = useState<{ reference: string; href: string } | null>(null);
   const [pending, startTransition] = useTransition();
+
+  useEffect(() => {
+    if (!guest) return;
+    try {
+      const saved = JSON.parse(sessionStorage.getItem(SENT_KEY) ?? "null");
+      // eslint-disable-next-line react-hooks/set-state-in-effect
+      if (typeof saved?.reference === "string" && String(saved.href).startsWith("https://wa.me/")) setSent(saved);
+    } catch {
+      // Stockage indisponible : la page reste utilisable.
+    }
+  }, [guest]);
+
+  if (sent && ready && lines.length === 0) return <GuestOrderSent {...sent} />;
 
   if (ready && lines.length === 0) {
     return (
@@ -57,10 +77,23 @@ export function CheckoutForm({ defaults, pickupArea, ordersOpen, paymentAvailabl
         giftMessage: formData.get("wantsNote") === "custom" ? text("giftMessage") : null,
         referralCode: text("referralCode"),
         acceptedTerms: formData.get("acceptTerms") === "on",
-      });
+      }, guest);
       if (result.ok) {
         clear();
         savePetitMot("");
+        if (result.whatsappHref) {
+          // Si WhatsApp ne s'ouvre pas tout seul, le bouton de la confirmation reste affiché.
+          const order = { reference: result.reference, href: result.whatsappHref };
+          setSent(order);
+          try {
+            sessionStorage.setItem(SENT_KEY, JSON.stringify(order));
+          } catch {
+            // Navigation privée : sans conséquence pour la commande.
+          }
+          window.scrollTo({ top: 0 });
+          window.location.assign(result.whatsappHref);
+          return;
+        }
         router.push(`/compte/commandes/${result.reference}?nouvelle=1`);
       } else {
         setError(result.error);
@@ -75,6 +108,14 @@ export function CheckoutForm({ defaults, pickupArea, ordersOpen, paymentAvailabl
     <div data-hide-footer-cta className="mx-auto w-full max-w-5xl px-4 pt-10 pb-20 sm:px-6">
       <CheckoutSteps current={2} />
       <h1 className="display mt-5 text-4xl sm:text-5xl">Vos informations</h1>
+      {guest ? (
+        <p className="mt-3 max-w-2xl text-lg text-muted">
+          Pas besoin de compte : votre commande est enregistrée, puis WhatsApp s&apos;ouvre avec le récapitulatif à nous envoyer.{" "}
+          <Link href={LOGIN_HREF} className="font-semibold text-violet underline decoration-lilac decoration-2 underline-offset-4">
+            J&apos;ai déjà un compte
+          </Link>
+        </p>
+      ) : null}
 
       {error ? (
         <p role="alert" className="mt-6 rounded-2xl bg-danger-soft px-5 py-4 font-medium text-danger">
@@ -88,7 +129,7 @@ export function CheckoutForm({ defaults, pickupArea, ordersOpen, paymentAvailabl
         <div role="note" className="mt-6 rounded-2xl border-2 border-dashed border-kraft bg-paper px-5 py-4">
           <p className="display text-xl text-kraft-deep">Le paiement en ligne est momentanément indisponible</p>
           <p className="mt-1.5 text-night/80">
-            Vous pouvez envoyer votre demande de commande, mais elle ne sera ni payée ni confirmée tant que KALIMA n&apos;aura pas vérifié un paiement intégral. Écrire à KALIMA sur WhatsApp permet de poser une question : cela ne vaut pas confirmation de paiement.
+            Vous pouvez envoyer votre demande de commande, mais elle ne sera ni payée ni confirmée tant que KALIMA n&apos;aura pas vérifié un paiement intégral. {guest ? "Le message WhatsApp transmet votre commande : il ne vaut pas confirmation de paiement." : "Écrire à KALIMA sur WhatsApp permet de poser une question : cela ne vaut pas confirmation de paiement."}
           </p>
           {whatsappHref ? (
             <a href={whatsappHref} target="_blank" rel="noopener noreferrer" className="btn-whatsapp btn-sm mt-3">
@@ -113,7 +154,11 @@ export function CheckoutForm({ defaults, pickupArea, ordersOpen, paymentAvailabl
               </div>
             </div>
             <p className="text-sm text-muted">
-              Notifications envoyées à <strong className="text-night">{defaults.email}</strong>.
+              {guest ? (
+                "KALIMA vous répond sur ce numéro : vérifiez-le bien."
+              ) : (
+                <>Notifications envoyées à <strong className="text-night">{defaults.email}</strong>.</>
+              )}
             </p>
           </section>
 
@@ -159,11 +204,21 @@ export function CheckoutForm({ defaults, pickupArea, ordersOpen, paymentAvailabl
               <label htmlFor="note" className="field-label">Une précision pour KALIMA ? <span className="font-normal text-muted">(facultatif)</span></label>
               <textarea id="note" name="note" rows={3} maxLength={600} className="field" />
             </div>
+            {guest ? (
+              <p className="rounded-xl bg-mist px-4 py-3 text-sm">
+                {defaults.referralCode ? "Un proche vous a envoyé ici avec son code ambassadeur ? " : "Vous avez un code ambassadeur ? "}
+                <Link href={LOGIN_HREF} className="font-semibold text-violet underline decoration-lilac decoration-2 underline-offset-4">
+                  Connectez-vous
+                </Link>{" "}
+                avant de commander : sans compte, la commande ne compte pas pour lui.
+              </p>
+            ) : (
             <div>
               <label htmlFor="referralCode" className="field-label">Code ambassadeur <span className="font-normal text-muted">(facultatif)</span></label>
               <input id="referralCode" name="referralCode" defaultValue={defaults.referralCode} autoCapitalize="characters" className="field tabular uppercase" placeholder="Ex. KAB12CD" />
               <p className="field-hint">Le code d&apos;un proche qui vous a fait découvrir KALIMA. Il ne donne pas de réduction.</p>
             </div>
+            )}
           </section>
         </div>
 
@@ -194,13 +249,15 @@ export function CheckoutForm({ defaults, pickupArea, ordersOpen, paymentAvailabl
               Livraison non comprise. Les modalités seront convenues sur WhatsApp après votre commande.
             </p>
             <p className="mt-3 border-t border-dashed border-night/25 pt-3 text-sm text-muted">
-              {paymentAvailable
+              {guest
+                ? "Paiement intégral, organisé avec vous sur WhatsApp. La commande est confirmée seulement quand KALIMA a vérifié sa réception."
+                : paymentAvailable
                 ? "Paiement intégral. Après validation, vous recevez les instructions de paiement ; la commande est confirmée dès que KALIMA a vérifié sa réception."
                 : "Aucun paiement n'est demandé pour l'instant. Votre demande sera enregistrée mais ne sera pas confirmée tant qu'un paiement intégral n'aura pas été vérifié."}
             </p>
             <TermsConsent className="mt-4" />
             <button type="submit" disabled={!canSubmit} className="btn-primary mt-5 w-full text-base">
-              {pending ? "Enregistrement…" : paymentAvailable ? "Valider ma commande" : "Envoyer ma demande de commande"}
+              {pending ? "Enregistrement…" : guest ? "Commander sur WhatsApp" : paymentAvailable ? "Valider ma commande" : "Envoyer ma demande de commande"}
             </button>
             <Link href="/panier" className="hand mt-3 block text-center text-xl text-violet hover:underline">
               ← modifier le panier
@@ -208,6 +265,27 @@ export function CheckoutForm({ defaults, pickupArea, ordersOpen, paymentAvailabl
           </Receipt>
         </aside>
       </form>
+    </div>
+  );
+}
+
+/** Commande sans compte enregistrée : WhatsApp s'ouvre seul, ce bouton prend le relais sinon. */
+function GuestOrderSent({ reference, href }: { reference: string; href: string }) {
+  return (
+    <div data-hide-footer-cta className="mx-auto w-full max-w-xl px-4 py-14 sm:px-6">
+      <p className="hand -rotate-2 text-3xl text-violet">c&apos;est noté !</p>
+      <h1 className="display mt-1 text-4xl sm:text-5xl">Plus qu&apos;un message à envoyer</h1>
+      <div className="card mt-8 p-6 sm:p-7">
+        <p className="text-lg">
+          Votre commande <strong className="tabular">{reference}</strong> est enregistrée. Envoyez-nous le récapitulatif sur WhatsApp : nous vous répondons pour le paiement et la remise.
+        </p>
+        <a href={href} className="btn-whatsapp mt-6 w-full text-base">
+          <WhatsappIcon /> Envoyer sur WhatsApp
+        </a>
+        <p className="mt-4 text-sm text-muted">
+          Elle n&apos;est pas encore payée ni confirmée : KALIMA la confirme après avoir vérifié le paiement intégral. Gardez bien votre numéro de commande.
+        </p>
+      </div>
     </div>
   );
 }

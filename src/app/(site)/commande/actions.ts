@@ -1,9 +1,14 @@
 "use server";
 
 import { z } from "zod";
-import { getCurrentUser } from "@/lib/server/auth";
+import { LEGAL_FALLBACK, legalContact } from "@/lib/legal";
+import { orderWhatsappMessage } from "@/lib/order-message";
+import { clientIp, getCurrentUser } from "@/lib/server/auth";
 import { rateLimit } from "@/lib/server/rate-limit";
+import { getOrderById } from "@/lib/server/order-queries";
 import { createOrder, OrderError } from "@/lib/server/orders";
+import { getSettings } from "@/lib/server/settings";
+import { toWhatsappNumber, whatsappUrl } from "@/lib/whatsapp";
 
 const schema = z.object({
   items: z
@@ -28,20 +33,31 @@ const schema = z.object({
   acceptedTerms: z.boolean(),
 });
 
-export type PlaceOrderResult = { ok: true; reference: string } | { ok: false; error: string };
+export type PlaceOrderResult = { ok: true; reference: string; /** Commande sans compte : la suite se passe sur WhatsApp. */ whatsappHref: string | null } | { ok: false; error: string };
 
-export async function placeOrderAction(input: z.infer<typeof schema>): Promise<PlaceOrderResult> {
+const TOO_MANY = "Vous avez passé beaucoup de commandes en peu de temps. Réessayez dans une heure ou écrivez-nous sur WhatsApp.";
+
+export async function placeOrderAction(input: z.infer<typeof schema>, asGuest: boolean): Promise<PlaceOrderResult> {
   const user = await getCurrentUser();
-  if (!user) return { ok: false, error: "Votre session a expiré. Reconnectez-vous pour valider la commande." };
-  // Une commande réserve du stock : on empêche qu'un seul compte en crée des dizaines.
-  if (!(await rateLimit(`order:user:${user.id}`, 8, 60 * 60))) {
-    return { ok: false, error: "Vous avez passé beaucoup de commandes en peu de temps. Réessayez dans une heure ou écrivez-nous sur WhatsApp." };
-  }
+  // Session expirée pendant la saisie : on ne transforme pas en silence la commande d'un compte en commande sans compte.
+  if (!user && asGuest !== true) return { ok: false, error: "Votre session a expiré. Rechargez la page pour continuer." };
   const parsed = schema.safeParse(input);
   if (!parsed.success) return { ok: false, error: "Certaines informations sont invalides. Vérifiez le formulaire." };
   try {
+    // Une commande réserve du stock : on empêche qu'une seule personne en crée des dizaines.
+    // Par adresse IP, la limite est plus large : les réseaux mobiles la partagent entre clients.
+    const allowed = user
+      ? await rateLimit(`order:user:${user.id}`, 8, 60 * 60)
+      : (await rateLimit(`order:ip:${await clientIp()}`, 15, 60 * 60)) &&
+        (await rateLimit(`order:phone:${toWhatsappNumber(parsed.data.phone)}`, 4, 60 * 60));
+    if (!allowed) return { ok: false, error: TOO_MANY };
     const order = await createOrder(user, parsed.data);
-    return { ok: true, reference: order.reference };
+    if (user) return { ok: true, reference: order.reference, whatsappHref: null };
+    // La commande est enregistrée : un souci ici ne doit pas inviter le client à la passer une deuxième fois.
+    const number = await getSettings().then((s) => legalContact(s).whatsappNumber, () => LEGAL_FALLBACK.whatsappNumber);
+    const saved = await getOrderById(order.id).catch(() => null);
+    const message = saved ? orderWhatsappMessage(saved) : `Bonjour KALIMA, je viens de passer la commande ${order.reference} sur kalimasn.com.`;
+    return { ok: true, reference: order.reference, whatsappHref: whatsappUrl(number, message) };
   } catch (error) {
     if (error instanceof OrderError) return { ok: false, error: error.message };
     console.error("Création de commande impossible", error);

@@ -103,12 +103,14 @@ try {
 
     await page.getByRole("link", { name: "Passer commande" }).click();
     await page.waitForURL(`${BASE}/commande`);
+    await page.getByRole("link", { name: "J'ai déjà un compte" }).click();
     await page.getByLabel("Adresse e-mail").fill(customer);
-    await page.getByRole("button", { name: "Continuer" }).click();
+    await page.getByRole("button", { name: "Recevoir mon code" }).click();
     await page.getByLabel("Entrez le code reçu").fill("000000");
     await page.getByText("Code incorrect.").waitFor();
     ok("Connexion : un code erroné est refusé");
     await page.getByLabel("Entrez le code reçu").fill(await latestCode(customer));
+    await page.waitForURL(`${BASE}/commande`);
     await page.getByRole("heading", { name: "Vos informations" }).waitFor();
 
     await page.getByLabel("Nom", { exact: true }).fill("Awa Test");
@@ -415,6 +417,73 @@ try {
     }
     assert.ok(!html.includes("javascript:"), "aucun lien javascript:");
     ok("Liens WhatsApp, Instagram, Snapchat et Google Maps corrects ; un lien javascript: est refusé");
+  }
+
+  // 11 bis. Commande sans compte : enregistrée en administration, puis WhatsApp ------------
+  {
+    const guestContext = await browser.newContext(mobile);
+    const opened: string[] = [];
+    await guestContext.route("https://wa.me/**", (route) => {
+      opened.push(route.request().url());
+      return route.fulfill({ contentType: "text/html", body: "<p>WhatsApp</p>" });
+    });
+    const guest = await guestContext.newPage();
+    watch(guest, "sans compte");
+    await guest.goto(`${BASE}/gourmandises/mini-pancakes`);
+    await guest.getByText("Boîte de 20").click();
+    await guest.getByRole("button", { name: "Ajouter au panier" }).click();
+    await guest.goto(`${BASE}/panier`);
+    await guest.getByRole("link", { name: "Passer commande" }).click();
+    await guest.getByLabel("Nom", { exact: true }).fill("Moussa Sans Compte");
+    await guest.getByLabel("Numéro WhatsApp").fill("77 000 33 44");
+    await guest.getByLabel(/Quartier ou zone/).fill("Médina");
+    await guest.getByText("3 000 FCFA").first().waitFor();
+    await shot(guest, "20-commande-sans-compte");
+    const send = guest.getByRole("button", { name: "Commander sur WhatsApp" });
+    await send.click();
+    await guest.waitForTimeout(500);
+    assert.equal(await guest.getByText("Plus qu'un message à envoyer").count(), 0, "les conditions restent obligatoires");
+    await guest.getByLabel(/J'ai lu et j'accepte/).check();
+    await send.click();
+    await guest.waitForURL(/^https:\/\/wa\.me\//);
+    // Retour de WhatsApp vers le site : la confirmation est toujours affichée.
+    await guest.goBack();
+    await guest.getByRole("heading", { name: "Plus qu'un message à envoyer" }).waitFor();
+    await shot(guest, "21-commande-sans-compte-envoyee");
+    assert.equal(opened.length, 1, "WhatsApp s'ouvre tout seul, une fois");
+    const url = new URL(opened[0]);
+    const text = (url.searchParams.get("text") ?? "").replace(/\s/g, " ");
+    const guestRef = text.match(/KA-\d{2}-\d{4}/)![0];
+    assert.match(url.pathname, /^\/\d{9,}$/);
+    assert.ok(text.includes("Total : 3 000 FCFA") && text.includes("Médina") && text.includes("Moussa Sans Compte"), text);
+    assert.equal(await guest.getByRole("link", { name: "Envoyer sur WhatsApp" }).getAttribute("href"), opened[0]);
+    // Le numéro de commande seul ne donne accès à rien.
+    assert.ok((await fetch(`${BASE}/compte/commandes/${guestRef}`, { redirect: "manual" })).status >= 300);
+    assert.equal((await page.request.get(`${BASE}/compte/commandes/${guestRef}`)).status(), 404);
+    await guest.goto(`${BASE}/panier`);
+    await guest.getByText("Votre panier est vide").waitFor();
+    ok("Commande sans compte : enregistrée, WhatsApp ouvert avec le récapitulatif, invisible pour les autres clients");
+
+    await admin.goto(`${BASE}/admin/commandes`);
+    await admin.getByRole("link", { name: new RegExp(guestRef) }).getByText("à régler sur WhatsApp").waitFor();
+    await shot(admin, "22-admin-liste-sans-compte");
+    await admin.getByRole("link", { name: new RegExp(guestRef) }).click();
+    await admin.getByRole("heading", { name: guestRef }).waitFor();
+    await admin.getByText("Aucun (commande sans compte)").waitFor();
+    await shot(admin, "23-admin-commande-sans-compte");
+    const before = (await outbox()).length;
+    await admin.getByRole("checkbox").check();
+    await admin.getByRole("button", { name: "Confirmer le paiement" }).click();
+    await admin.getByText("Étape enregistrée.").waitFor();
+    await admin.reload();
+    for (const button of ["La confection commence", "Remise au livreur", "Livraison confirmée"]) {
+      await admin.getByRole("button", { name: button }).click();
+      await admin.getByText("Étape enregistrée.").waitFor();
+      await admin.reload();
+    }
+    assert.equal((await outbox()).length, before, "aucun e-mail pour une commande sans compte");
+    ok("Administration : la commande sans compte se confirme et se livre normalement, sans e-mail");
+    await guestContext.close();
   }
 
   // 12. Allergènes par produit : administration, fiche, panier, page d'information -----

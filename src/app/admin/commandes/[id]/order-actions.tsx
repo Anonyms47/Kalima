@@ -25,6 +25,8 @@ type Props = {
   kind: "standard" | "reward";
   total: number;
   paid: boolean;
+  /** Commande sans compte : aucun e-mail, le client est prévenu sur WhatsApp. */
+  guest: boolean;
 };
 
 function Step({ orderId, to, label, hint, tone = "primary" }: { orderId: string; to: OrderStatus; label: string; hint: string; tone?: "primary" | "violet" }) {
@@ -77,7 +79,8 @@ export function OrderActions(props: Props) {
   );
 }
 
-function OrderActionsInner({ orderId, status, fulfillment, kind, total, paid }: Props) {
+function OrderActionsInner({ orderId, status, fulfillment, kind, total, paid, guest }: Props) {
+  const hint = (withEmail: string) => (guest ? "Aucun e-mail pour cette commande : prévenez le client sur WhatsApp." : withEmail);
   if (status === "awaiting_payment" || status === "expired") {
     return (
       <div className="space-y-4">
@@ -107,7 +110,7 @@ function OrderActionsInner({ orderId, status, fulfillment, kind, total, paid }: 
               <button type="submit" disabled={pending} className="btn-primary w-full text-base">
                 {pending ? "Enregistrement…" : "Confirmer le paiement"}
               </button>
-              <p className="text-center text-xs text-muted">La commande devient confirmée et le client reçoit l&apos;e-mail « Paiement reçu ».</p>
+              <p className="text-center text-xs text-muted">La commande devient confirmée. {hint("Le client reçoit l'e-mail « Paiement reçu ».")}</p>
             </>
           )}
         </ActionForm>
@@ -118,7 +121,7 @@ function OrderActionsInner({ orderId, status, fulfillment, kind, total, paid }: 
   if (status === "reward_requested") {
     return (
       <div className="space-y-4">
-        <Step orderId={orderId} to="confirmed" label="Valider la box offerte" hint="Le client reçoit l'e-mail de confirmation de sa box." tone="violet" />
+        <Step orderId={orderId} to="confirmed" label="Valider la box offerte" hint={hint("Le client reçoit l'e-mail de confirmation de sa box.")} tone="violet" />
         <CancelForm orderId={orderId} paid={false} label="Refuser la demande (la récompense redevient disponible)" />
       </div>
     );
@@ -126,7 +129,7 @@ function OrderActionsInner({ orderId, status, fulfillment, kind, total, paid }: 
   if (status === "confirmed") {
     return (
       <div className="space-y-4">
-        <Step orderId={orderId} to="in_production" label="La confection commence" hint="À signaler au vrai début de la préparation : le client est prévenu par e-mail." />
+        <Step orderId={orderId} to="in_production" label="La confection commence" hint={hint("À signaler au vrai début de la préparation : le client est prévenu par e-mail.")} />
         <CancelForm orderId={orderId} paid={paid} />
       </div>
     );
@@ -135,19 +138,19 @@ function OrderActionsInner({ orderId, status, fulfillment, kind, total, paid }: 
     return (
       <div className="space-y-4">
         {fulfillment === "delivery" ? (
-          <Step orderId={orderId} to="out_for_delivery" label="Remise au livreur" hint="Le client reçoit l'e-mail « Commande en route »." />
+          <Step orderId={orderId} to="out_for_delivery" label="Remise au livreur" hint={hint("Le client reçoit l'e-mail « Commande en route ».")} />
         ) : (
-          <Step orderId={orderId} to="ready_for_pickup" label="Prête à être retirée" hint="Le client reçoit les instructions de retrait." />
+          <Step orderId={orderId} to="ready_for_pickup" label="Prête à être retirée" hint={hint("Le client reçoit les instructions de retrait.")} />
         )}
         <CancelForm orderId={orderId} paid={paid} />
       </div>
     );
   }
   if (status === "out_for_delivery") {
-    return <Step orderId={orderId} to="delivered" label="Livraison confirmée" hint="À cliquer quand la réception est confirmée. Le client reçoit un remerciement." />;
+    return <Step orderId={orderId} to="delivered" label="Livraison confirmée" hint={hint("À cliquer quand la réception est confirmée. Le client reçoit un remerciement.")} />;
   }
   if (status === "ready_for_pickup") {
-    return <Step orderId={orderId} to="picked_up" label="Remise au client" hint="Le client reçoit un remerciement." />;
+    return <Step orderId={orderId} to="picked_up" label="Remise au client" hint={hint("Le client reçoit un remerciement.")} />;
   }
   if (kind === "standard" && paid && (status === "delivered" || status === "picked_up" || status === "cancelled")) {
     return (

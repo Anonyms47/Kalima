@@ -28,13 +28,13 @@ export type OrderEvent = {
 export type OrderDetail = {
   id: string;
   reference: string;
-  user_id: string;
+  user_id: string | null;
   kind: "standard" | "reward";
   status: OrderStatus;
   fulfillment: Fulfillment;
   customer_name: string;
   customer_phone: string;
-  customer_email: string;
+  customer_email: string | null;
   delivery_area: string | null;
   customer_note: string | null;
   gift_message: string | null;

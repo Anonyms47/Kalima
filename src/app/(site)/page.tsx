@@ -276,7 +276,7 @@ export default async function HomePage() {
         <div className="order-1">
           <p className="hand text-3xl text-violet">Simple comme une boîte qu&apos;on ouvre.</p>
           <p className="mt-4 max-w-md text-lg leading-relaxed text-night/75">
-            Tout est préparé à la demande : on ne lance votre commande qu&apos;une fois le paiement vérifié par l&apos;équipe. Vous recevez un e-mail à chaque étape, jusqu&apos;à la livraison ou au retrait
+            Tout est préparé à la demande : on ne lance votre commande qu&apos;une fois le paiement vérifié par l&apos;équipe. Vous êtes prévenu à chaque étape, par e-mail ou sur WhatsApp, jusqu&apos;à la livraison ou au retrait
             {settings.pickup.area ? ` à ${settings.pickup.area}` : ""}.
           </p>
           <div className="relative mt-8 hidden aspect-[4/3] max-w-md overflow-hidden rounded-[1.5rem] md:block">

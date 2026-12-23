@@ -49,7 +49,7 @@ export function normalizeEmail(email: string) {
 
 export const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
 
-async function clientIp() {
+export async function clientIp() {
   const h = await headers();
   return (h.get("x-forwarded-for")?.split(",")[0] ?? h.get("x-real-ip") ?? "inconnue").trim();
 }

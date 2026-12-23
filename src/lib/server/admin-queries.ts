@@ -96,6 +96,8 @@ export type AdminOrderRow = {
   total: number;
   payment_declared_at: string | null;
   created_at: string;
+  /** Commande passée sans compte : la suite se règle sur WhatsApp. */
+  guest: boolean;
   summary: string;
 };
 
@@ -104,7 +106,7 @@ export async function listAdminOrders(filter: OrderFilter, search: string) {
   const q = search.trim();
   return sql<AdminOrderRow[]>`
     select o.id, o.reference, o.kind, o.status, o.fulfillment, o.customer_name, o.customer_phone, o.total,
-      o.payment_declared_at, o.created_at,
+      o.payment_declared_at, o.created_at, o.user_id is null as guest,
       coalesce(string_agg(i.boxes || ' × ' || i.product_name, ', ' order by i.sort_order), '') as summary
     from orders o left join order_items i on i.order_id = o.id
     where true

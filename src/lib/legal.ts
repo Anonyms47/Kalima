@@ -2,8 +2,8 @@
 // Les coordonnées ci-dessous sont celles vérifiées par KALIMA ; les réglages de l'administration les remplacent quand ils sont renseignés.
 
 /** Version des conditions de vente et de la politique de confidentialité acceptées à la commande. À changer à chaque modification de fond de ces textes. */
-export const LEGAL_VERSION = "2026-11-22";
-export const LEGAL_UPDATED_LABEL = "22 novembre 2026";
+export const LEGAL_VERSION = "2026-12-23";
+export const LEGAL_UPDATED_LABEL = "23 décembre 2026";
 
 /** À partir de ce montant (FCFA), le contrat électronique est conservé et mis à disposition du client. */
 export const CONTRACT_THRESHOLD = 20_000;
