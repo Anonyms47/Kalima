@@ -72,5 +72,5 @@ export async function createEventRequest(userId: string | null, input: EventRequ
       ${data.location}, ${data.guests}, ${data.productsWanted}, ${data.details || null})
     returning id, reference`;
   await audit(sql, { userId, label: data.name }, "event.requested", "event", row.id, { reference: row.reference });
-  return { ok: true as const, reference: row.reference };
+  return { ok: true as const, id: row.id, reference: row.reference };
 }

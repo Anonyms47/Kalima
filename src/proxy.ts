@@ -16,6 +16,8 @@ export function proxy(request: NextRequest) {
     "connect-src 'self'",
     "media-src 'self'",
     "object-src 'none'",
+    // Notifications de l'équipe (public/sw.js).
+    "worker-src 'self'",
     "base-uri 'self'",
     "form-action 'self'",
     "frame-ancestors 'none'",

@@ -1,9 +1,11 @@
 "use server";
 
 import { headers } from "next/headers";
+import { after } from "next/server";
 import { getCurrentUser } from "@/lib/server/auth";
 import { createFamilyBoxRequest, type FamilyBoxFieldErrors } from "@/lib/server/family-box";
 import { rateLimit } from "@/lib/server/rate-limit";
+import { alertStaff } from "@/lib/server/staff-alerts";
 
 export type FamilyBoxFormState = { ok?: boolean; reference?: string; error?: string; errors?: FamilyBoxFieldErrors };
 
@@ -31,5 +33,6 @@ export async function requestFamilyBoxAction(_prev: FamilyBoxFormState, formData
     quantities,
   });
   if (!result.ok) return { errors: result.errors, error: "Quelques informations manquent : vérifiez les champs signalés." };
+  after(() => alertStaff({ type: "family_box", id: result.id }));
   return { ok: true, reference: result.reference };
 }

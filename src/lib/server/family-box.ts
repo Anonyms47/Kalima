@@ -64,5 +64,5 @@ export async function createFamilyBoxRequest(userId: string | null, input: Famil
     values (${await nextRequestReference(sql, "BF")}, ${userId}, ${name}, ${phone}, ${sql.json(items)}, ${guests}, ${wantedDate}, ${note || null})
     returning id, reference`;
   await audit(sql, { userId, label: name }, "family_box.requested", "family_box", row.id, { reference: row.reference });
-  return { ok: true as const, reference: row.reference, items };
+  return { ok: true as const, id: row.id, reference: row.reference, items };
 }

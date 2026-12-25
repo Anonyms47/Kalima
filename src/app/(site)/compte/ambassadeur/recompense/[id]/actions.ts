@@ -1,8 +1,10 @@
 "use server";
 
 import { redirect } from "next/navigation";
+import { after } from "next/server";
 import { requireUser } from "@/lib/server/auth";
 import { claimReward, OrderError } from "@/lib/server/orders";
+import { alertStaff } from "@/lib/server/staff-alerts";
 
 export type ClaimState = { error?: string };
 
@@ -26,6 +28,7 @@ export async function claimRewardAction(_prev: ClaimState, formData: FormData): 
       acceptedTerms: formData.get("acceptTerms") === "on",
     });
     reference = order.reference;
+    after(() => alertStaff({ type: "reward", orderId: order.id }));
   } catch (error) {
     if (error instanceof OrderError) return { error: error.message };
     console.error(error);

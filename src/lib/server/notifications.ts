@@ -1,6 +1,6 @@
 import "server-only";
 import { appUrl } from "../config";
-import { renderOrderEmail, type OrderEmailData, type OrderEmailKind } from "../emails/templates";
+import { renderOrderEmail, renderStaffAlertEmail, type OrderEmailData, type OrderEmailKind, type StaffAlertEmail } from "../emails/templates";
 import { whatsappUrl } from "../whatsapp";
 import { sql, type Db } from "./db";
 import { sendEmail } from "./email";
@@ -61,26 +61,27 @@ export type DeliveryOutcome = { id: string; status: "sent" | "failed" | "skipped
  * exécutions simultanées ne peuvent pas envoyer le même e-mail.
  */
 export async function deliverNotification(id: string, { manual = false } = {}): Promise<DeliveryOutcome> {
-  const [claimed] = await sql<{ id: string; order_id: string | null; kind: string; recipient: string; attempts: number }[]>`
+  const [claimed] = await sql<{ id: string; order_id: string | null; kind: string; recipient: string; attempts: number; payload: StaffAlertEmail | null }[]>`
     update notifications set status = 'sending', attempts = attempts + 1, claimed_at = now()
     where id = ${id}
       and (status = 'pending' or (status = 'failed' and (${manual} or (attempts < ${MAX_AUTO_ATTEMPTS} and next_attempt_at <= now()))))
-    returning id, order_id, kind, recipient, attempts`;
+    returning id, order_id, kind, recipient, attempts, payload`;
   if (!claimed) return { id, status: "skipped" };
 
   let result: Awaited<ReturnType<typeof sendEmail>>;
   try {
     const settings = await loadSettings(sql);
     const data = claimed.order_id ? await buildOrderEmailData(claimed.order_id, settings) : null;
-    if (!data) throw new Error("Commande introuvable pour cette notification.");
-    const rendered = renderOrderEmail(claimed.kind as OrderEmailKind, data, {
+    if (!data && !claimed.payload) throw new Error("Commande introuvable pour cette notification.");
+    const context = {
       appUrl: appUrl(),
       contactPhone: settings.contact.phone,
       instagram: settings.contact.instagram,
       snapchat: settings.contact.snapchat,
-      whatsappUrl: whatsappUrl(settings.contact.whatsapp_number, `Bonjour KALIMA, je vous écris au sujet de la commande ${data.reference}.`),
-    });
-    result = await sendEmail({ to: claimed.recipient, toName: data.firstName, ...rendered, tags: [claimed.kind] });
+      whatsappUrl: whatsappUrl(settings.contact.whatsapp_number, `Bonjour KALIMA, je vous écris au sujet de la commande ${data?.reference ?? ""}.`),
+    };
+    const rendered = data ? renderOrderEmail(claimed.kind as OrderEmailKind, data, context) : renderStaffAlertEmail(claimed.payload!, { ...context, whatsappUrl: null });
+    result = await sendEmail({ to: claimed.recipient, toName: data?.firstName, ...rendered, tags: [claimed.kind] });
     if (result.ok) {
       await sql`
         update notifications set status = 'sent', sent_at = now(), subject = ${rendered.subject},

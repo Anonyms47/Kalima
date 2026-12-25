@@ -1,9 +1,11 @@
 "use server";
 
 import { headers } from "next/headers";
+import { after } from "next/server";
 import { getCurrentUser } from "@/lib/server/auth";
 import { createEventRequest, type EventFieldErrors, type EventRequestInput } from "@/lib/server/events";
 import { rateLimit } from "@/lib/server/rate-limit";
+import { alertStaff } from "@/lib/server/staff-alerts";
 
 export type EventFormState = {
   ok?: boolean;
@@ -26,5 +28,6 @@ export async function requestEventAction(_prev: EventFormState, formData: FormDa
   const user = await getCurrentUser();
   const result = await createEventRequest(user?.id ?? null, values);
   if (!result.ok) return { errors: result.errors, values, error: "Quelques informations manquent : vérifiez les champs signalés." };
+  after(() => alertStaff({ type: "event_request", id: result.id }));
   return { ok: true, reference: result.reference };
 }

@@ -75,7 +75,7 @@ async function main() {
     [
       "--format=custom", "--no-owner", "--no-privileges", "--schema=public",
       "--exclude-table-data=public.sessions", "--exclude-table-data=public.login_codes",
-      "--exclude-table-data=public.login_links", "--exclude-table-data=public.rate_limits",
+      "--exclude-table-data=public.login_links", "--exclude-table-data=public.rate_limits", "--exclude-table-data=public.push_subscriptions",
       `--file=${dump}`,
     ],
     {

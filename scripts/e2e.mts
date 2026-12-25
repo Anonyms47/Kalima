@@ -471,7 +471,6 @@ try {
     await admin.getByRole("heading", { name: guestRef }).waitFor();
     await admin.getByText("Aucun (commande sans compte)").waitFor();
     await shot(admin, "23-admin-commande-sans-compte");
-    const before = (await outbox()).length;
     await admin.getByRole("checkbox").check();
     await admin.getByRole("button", { name: "Confirmer le paiement" }).click();
     await admin.getByText("Étape enregistrée.").waitFor();
@@ -481,9 +480,55 @@ try {
       await admin.getByText("Étape enregistrée.").waitFor();
       await admin.reload();
     }
-    assert.equal((await outbox()).length, before, "aucun e-mail pour une commande sans compte");
+    const team = new Set([staffEmail, managerEmail]);
+    const guestMails = (await outbox()).filter((m) => m.subject.includes(guestRef) || m.text.includes(guestRef));
+    assert.ok(guestMails.every((m) => team.has(m.to)), "aucun e-mail de suivi pour une commande sans compte");
+    assert.deepEqual(guestMails.map((m) => m.to).sort(), [...team].sort(), "chaque membre de l'équipe est prévenu une fois");
     ok("Administration : la commande sans compte se confirme et se livre normalement, sans e-mail");
     await guestContext.close();
+  }
+
+  // 11 ter. Alertes de l'équipe : e-mails pour chaque type, notification sur l'appareil ---------
+  {
+    const subjects = (await outbox()).filter((m) => m.to === staffEmail).map((m) => m.subject);
+    for (const expected of [`Nouvelle commande ${reference}`, `Paiement signalé ${reference}`, "Demande d'événement KAL-", "Box famille KAL-"]) {
+      assert.equal(subjects.filter((s) => s.startsWith(expected)).length, 1, `alerte attendue une seule fois : ${expected}`);
+    }
+    ok("Alertes de l'équipe par e-mail : commande, paiement signalé, événement et box famille");
+
+    // Le service de Google est simulé ; le script de notification, lui, est le vrai.
+    const origin = new URL(BASE).origin;
+    await staffContext.grantPermissions(["notifications"], { origin });
+    const phone = await staffContext.newPage();
+    watch(phone, "alertes");
+    // En texte : compilé par tsx, le code ferait appel à une fonction absente du navigateur.
+    await phone.addInitScript(`
+      const endpoint = "https://fcm.googleapis.com/fcm/send/essai";
+      const fake = { endpoint, options: {}, toJSON: () => ({ endpoint, keys: { p256dh: "B".repeat(87), auth: "A".repeat(22) } }), unsubscribe: async () => (localStorage.removeItem("push"), true) };
+      PushManager.prototype.subscribe = async () => (localStorage.setItem("push", "1"), fake);
+      PushManager.prototype.getSubscription = async () => (localStorage.getItem("push") ? fake : null);
+      Notification.requestPermission = async () => "granted";
+      Object.defineProperty(Notification, "permission", { get: () => "granted" });
+    `);
+    const cdp = await staffContext.newCDPSession(phone);
+    const registrations: string[] = [];
+    cdp.on("ServiceWorker.workerRegistrationUpdated", (e) => registrations.push(...e.registrations.map((r) => r.registrationId)));
+    await cdp.send("ServiceWorker.enable");
+    await phone.goto(`${BASE}/admin/alertes`);
+    assert.equal(await phone.locator('link[rel="manifest"]').getAttribute("href"), "/atelier.webmanifest");
+    await phone.getByRole("button", { name: "Activer les notifications" }).click();
+    await phone.getByText("Les notifications sont actives sur cet appareil.").waitFor({ timeout: 8000 }).catch(async () => {
+      throw new Error(`activation impossible : ${await phone.locator("main").innerText()}`);
+    });
+    await shot(phone, "24-admin-alertes");
+    await phone.reload();
+    await phone.getByRole("button", { name: "Envoyer une notification de test" }).waitFor();
+    await cdp.send("ServiceWorker.deliverPushMessage", { origin, registrationId: registrations[0], data: JSON.stringify({ title: "Nouvelle commande KA-TEST", body: "7 000 FCFA", url: "/admin/commandes", tag: "t" }) });
+    await phone.waitForFunction(async () => (await (await navigator.serviceWorker.ready).getNotifications()).some((n) => n.title === "Nouvelle commande KA-TEST" && n.body === "7 000 FCFA"));
+    await phone.getByRole("button", { name: "Désactiver sur cet appareil" }).click();
+    await phone.getByRole("button", { name: "Activer les notifications" }).waitFor();
+    await phone.close();
+    ok("Alertes sur téléphone : activation, notification affichée, désactivation");
   }
 
   // 12. Allergènes par produit : administration, fiche, panier, page d'information -----

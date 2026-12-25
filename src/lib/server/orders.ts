@@ -380,11 +380,11 @@ export async function declarePayment(userId: string, reference: string) {
     if (!(await loadSettings(tx)).payment.link) {
       throw new OrderError("Le paiement en ligne est momentanément indisponible. Aucun paiement n'est enregistré pour cette commande.");
     }
-    if (order.status !== "awaiting_payment") return { changed: false };
-    if (order.payment_declared_at) return { changed: false };
+    if (order.status !== "awaiting_payment") return { changed: false, orderId: order.id };
+    if (order.payment_declared_at) return { changed: false, orderId: order.id };
     await tx`update orders set payment_declared_at = now(), updated_at = now() where id = ${order.id}`;
     await logEvent(tx, order.id, order.status, order.status, { userId, label: "Client" }, "Le client indique avoir payé (à vérifier).");
-    return { changed: true };
+    return { changed: true, orderId: order.id };
   });
 }
 

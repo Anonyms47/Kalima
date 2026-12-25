@@ -7,6 +7,7 @@ export const ADMIN_LINKS = [
 ];
 
 export const SECONDARY_LINKS = [
+  { href: "/admin/alertes", label: "Alertes", hint: "être prévenu à chaque commande" },
   { href: "/admin/ventes", label: "Ventes", hint: "ce que chaque produit rapporte" },
   { href: "/admin/box-famille", label: "Box famille", hint: "compositions à chiffrer" },
   { href: "/admin/ambassadeurs", label: "Ambassadeurs", hint: "filleuls et box offertes" },

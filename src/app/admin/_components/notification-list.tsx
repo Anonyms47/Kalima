@@ -18,7 +18,7 @@ export function NotificationList({ rows, showOrder = false }: { rows: Notificati
         <li key={n.id} className="flex flex-wrap items-start justify-between gap-3 py-3">
           <div className="min-w-0 text-sm">
             <p className="font-semibold">
-              {NOTIFICATION_LABELS[n.kind as keyof typeof NOTIFICATION_LABELS] ?? n.kind}
+              {n.kind === "staff_alert" ? `Alerte équipe : ${n.subject}` : (NOTIFICATION_LABELS[n.kind as keyof typeof NOTIFICATION_LABELS] ?? n.kind)}
               {showOrder && n.order_reference ? <span className="tabular font-normal text-muted"> · {n.order_reference}</span> : null}
             </p>
             <p className="text-muted">

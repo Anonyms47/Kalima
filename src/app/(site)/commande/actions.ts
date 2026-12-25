@@ -1,5 +1,6 @@
 "use server";
 
+import { after } from "next/server";
 import { z } from "zod";
 import { LEGAL_FALLBACK, legalContact } from "@/lib/legal";
 import { orderWhatsappMessage } from "@/lib/order-message";
@@ -8,6 +9,7 @@ import { rateLimit } from "@/lib/server/rate-limit";
 import { getOrderById } from "@/lib/server/order-queries";
 import { createOrder, OrderError } from "@/lib/server/orders";
 import { getSettings } from "@/lib/server/settings";
+import { alertStaff } from "@/lib/server/staff-alerts";
 import { toWhatsappNumber, whatsappUrl } from "@/lib/whatsapp";
 
 const schema = z.object({
@@ -52,6 +54,7 @@ export async function placeOrderAction(input: z.infer<typeof schema>, asGuest: b
         (await rateLimit(`order:phone:${toWhatsappNumber(parsed.data.phone)}`, 4, 60 * 60));
     if (!allowed) return { ok: false, error: TOO_MANY };
     const order = await createOrder(user, parsed.data);
+    after(() => alertStaff({ type: "order", orderId: order.id }));
     if (user) return { ok: true, reference: order.reference, whatsappHref: null };
     // La commande est enregistrée : un souci ici ne doit pas inviter le client à la passer une deuxième fois.
     const number = await getSettings().then((s) => legalContact(s).whatsappNumber, () => LEGAL_FALLBACK.whatsappNumber);

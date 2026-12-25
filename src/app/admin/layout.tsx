@@ -9,6 +9,7 @@ import { AdminSidebar, AdminTabBar } from "./_components/admin-nav";
 
 export const metadata: Metadata = {
   title: { default: "Administration", template: "%s · Administration KALIMA" },
+  manifest: "/atelier.webmanifest",
   robots: { index: false, follow: false },
 };
 

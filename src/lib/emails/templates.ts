@@ -292,6 +292,32 @@ export function renderOrderEmail(kind: OrderEmailKind, data: OrderEmailData, ctx
   }
 }
 
+/** Alerte envoyée à l'équipe (jamais à un client). `path` est une page de l'administration. */
+export type StaffAlertEmail = { title: string; path: string; lines: [string, string][] };
+
+export function renderStaffAlertEmail(alert: StaffAlertEmail, ctx: EmailContext): RenderedEmail {
+  const url = `${ctx.appUrl}${alert.path}`;
+  const rows = alert.lines
+    .map(
+      ([label, value]) => `<tr>
+        <td valign="top" style="padding:8px 14px 8px 0;border-bottom:1px solid #EEEAF6;font-size:13px;color:${C.muted};white-space:nowrap;">${escape(label)}</td>
+        <td style="padding:8px 0;border-bottom:1px solid #EEEAF6;font-size:15px;line-height:1.45;">${escape(value).replace(/\n/g, "<br>")}</td>
+      </tr>`,
+    )
+    .join("");
+  return {
+    subject: alert.title,
+    html: layout(ctx, {
+      preheader: alert.lines.map(([, value]) => value).join(" · ").slice(0, 140),
+      title: alert.title,
+      note: "Du nouveau à l'atelier !",
+      body: `<table role="presentation" width="100%" cellpadding="0" cellspacing="0">${rows}</table>`,
+      cta: { label: "Ouvrir dans l'administration", url },
+    }),
+    text: [alert.title, "", ...alert.lines.map(([label, value]) => `${label} : ${value}`), "", `Ouvrir dans l'administration : ${url}`].join("\n"),
+  };
+}
+
 export function renderLoginCodeEmail(code: string, ctx: EmailContext): RenderedEmail {
   const intro = "Voici votre code pour vous connecter à votre espace KALIMA. Il est valable 10 minutes.";
   return {
