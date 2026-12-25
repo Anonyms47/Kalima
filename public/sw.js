@@ -15,6 +15,8 @@ self.addEventListener("push", (event) => {
       icon: "/icons/icon-192.png",
       tag: data.tag || undefined,
       renotify: Boolean(data.tag),
+      // Son demandé explicitement : sans cette ligne, le choix revient au téléphone.
+      silent: false,
       data: { url: data.url },
     }),
   );

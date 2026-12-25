@@ -524,7 +524,7 @@ try {
     await phone.reload();
     await phone.getByRole("button", { name: "Envoyer une notification de test" }).waitFor();
     await cdp.send("ServiceWorker.deliverPushMessage", { origin, registrationId: registrations[0], data: JSON.stringify({ title: "Nouvelle commande KA-TEST", body: "7 000 FCFA", url: "/admin/commandes", tag: "t" }) });
-    await phone.waitForFunction(async () => (await (await navigator.serviceWorker.ready).getNotifications()).some((n) => n.title === "Nouvelle commande KA-TEST" && n.body === "7 000 FCFA"));
+    await phone.waitForFunction(async () => (await (await navigator.serviceWorker.ready).getNotifications()).some((n) => n.title === "Nouvelle commande KA-TEST" && n.body === "7 000 FCFA" && n.silent === false));
     await phone.getByRole("button", { name: "Désactiver sur cet appareil" }).click();
     await phone.getByRole("button", { name: "Activer les notifications" }).waitFor();
     await phone.close();
